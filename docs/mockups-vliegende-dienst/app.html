@@ -41,7 +41,7 @@ const feat = (c) => {
 };
 
 const superNav = (active) => `
-  <li class="sec">Platform</li>` + [['clubs', 'Clubs'], ['nieuw', 'Club aanmaken'], ['betalingen', 'Betalingen'], ['ai', 'Instellingen'], ['audit', 'Audit']]
+  <li class="sec">Platform</li>` + [['dash', 'Dashboard'], ['clubs', 'Clubs'], ['nieuw', 'Club aanmaken'], ['betalingen', 'Betalingen'], ['ai', 'Instellingen'], ['audit', 'Audit']]
   .map(([k, l]) => `<li><a class="${k === active ? 'active' : ''}">${l}</a></li>`).join('');
 const clubNav = (active) => ['Diensten', 'Planning', 'Personen', 'Teams', 'Beheer', 'Pakket & features', 'Huisstijl']
   .map((l) => `<li><a class="${l === active ? 'active' : ''}">${l}</a></li>`).join('');
@@ -57,6 +57,58 @@ function setSuper(active) {
 const foot = '<p class="footer-powered">Powered by Vliegende Dienst · alle bedragen excl. btw</p>';
 
 const screens = {
+
+  dash() {
+    setSuper('dash');
+    const D = {
+      'V.V. Lekkerkerk': { col: '#000000', act: 'vandaag 18:41 · inschrijving', sl: ['ok', 'OK · laatste sync vandaag 03:00'], arr: null, leden: 148, pct: 94, on: 1 },
+      'FC Zonneweide':   { col: '#163a73', act: 'vandaag 11:05 · planning', sl: ['err', 'Fout sinds 27-11 · time-out bij Sportlink'], arr: null, leden: 96, pct: 88, on: 1 },
+      'SV De Dijkhoek':  { col: '#b42318', act: 'gisteren 20:12 · ruilverzoek', sl: ['off', 'Niet actief (Basis)'], arr: [33, 1], leden: 71, pct: 76, on: 1 },
+      'VV Het Kasteel':  { col: '#7c2d12', act: '27 nov · inschrijving', sl: ['off', 'Niet actief (Basis)'], arr: null, leden: 54, pct: 91, on: 1 },
+      'SC Polderlust':   { col: '#166534', act: '12 nov · inloggen', sl: ['ok', 'OK · laatste sync vandaag 03:00'], arr: [112.5, 3], leden: 83, pct: 52, on: 1 },
+      'VC De Rijp':      { col: '#6d28d9', act: '19 okt · inloggen (41 dagen)', sl: ['off', 'Niet actief (Basis)'], arr: [30, 1], leden: 38, pct: 18, on: 0 },
+    };
+    const tile = (c) => {
+      const d = D[c.n];
+      const slPill = d.sl[0] === 'ok' ? 'paid' : d.sl[0] === 'err' ? 'late' : 'basis';
+      const slIcon = d.sl[0] === 'ok' ? '✓ ' : d.sl[0] === 'err' ? '✕ ' : '';
+      const arrTxt = !d.arr ? '<span class="pill paid">Op orde</span>' : `<span class="pill ${d.arr[1] > 2 ? 'late' : 'open'}">${eur(d.arr[0])} · ${d.arr[1]} ${d.arr[1] === 1 ? 'maand' : 'maanden'}</span>`;
+      const issues = [d.sl[0] === 'err' ? 'Sportlink faalt' : '', d.arr && d.arr[1] > 2 ? 'Achterstand > 2 mnd' : '', !d.on ? 'Inactief' : ''].filter(Boolean);
+      const extras = [['toernooi', 'Toernooi'], ['scheids', 'Scheids'], ['ai', 'AI']].filter(([k]) => c.f[k]).map(([, l]) => `<span class="pill on">${l}</span>`).join('');
+      return `<div class="tile ${issues.length ? 'alert' : ''} ${d.on ? '' : 'dim'}" style="--club:${d.col}">
+        <div class="tile-top"><img class="tile-logo" src="${logoOf(c)}" alt="">
+          <div class="tile-id"><strong>${c.n}</strong><small>/c/${c.slug}</small>
+            <span class="pill ${d.on ? 'paid' : 'basis'}">${d.on ? '● Actief' : '○ Inactief'}</span></div></div>
+        ${issues.length ? `<div class="tile-issue">⚠ ${issues.join(' · ')}</div>` : ''}
+        <div class="tile-rows">
+          <div class="tr"><span>Pakket</span><span class="feats"><span class="pill ${c.plan === 'Pro' ? 'pro' : 'basis'}">${c.plan}</span>${extras}</span></div>
+          <div class="tr"><span>Maandbedrag</span><span><strong>${eur(c.amt)}</strong> <small>excl. btw</small></span></div>
+          <div class="tr"><span>Laatste activiteit</span><span class="tv">${d.act}</span></div>
+          <div class="tr"><span>Sportlink</span><span class="tv"><span class="pill ${slPill}">${slIcon}${d.sl[0] === 'ok' ? 'OK' : d.sl[0] === 'err' ? 'Fout' : '—'}</span><br><small>${d.sl[1]}</small></span></div>
+          <div class="tr"><span>Achterstand</span><span>${arrTxt}</span></div>
+          <div class="tr"><span>Leden</span><span><strong>${d.leden}</strong></span></div>
+          <div class="tr"><span>Diensten ingevuld</span><span style="display:flex;align-items:center;gap:8px"><span class="bar"><i class="${d.pct < 60 ? 'hi' : ''}" style="width:${d.pct}%;background:${d.pct < 60 ? '#d97706' : d.col}"></i></span><strong>${d.pct}%</strong></span></div>
+        </div>
+        <div class="tile-foot"><span class="btn-outline btn-xs">Beheer</span><span class="btn-outline btn-xs">Features</span></div>
+      </div>`;
+    };
+    $('#main').innerHTML = `
+      <h1 class="page-title">Dashboard</h1>
+      <p class="page-sub">Overzicht van alle clubs · vandaag 29 november 2026</p>
+      <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
+        <div class="kpi"><div class="k">Actieve clubs</div><div class="v">5</div><div class="s">van 6 clubs · 1 inactief</div></div>
+        <div class="kpi"><div class="k">MRR (excl. btw)</div><div class="v">€ 211,50</div><div class="s">Basis 3 · Pro 3 · Toernooi 3</div></div>
+        <div class="kpi warn"><div class="k">Openstaand</div><div class="v">€ 175,50</div><div class="s">waarvan € 112,50 &gt; 2 maanden achter</div></div>
+      </div>
+      <div class="alerts">
+        <div class="alert-item bad"><span class="ic bad">!</span><div><strong>Achterstand &gt; 2 maanden</strong><small>SC Polderlust · € 112,50 · 3 maanden</small></div></div>
+        <div class="alert-item bad"><span class="ic bad">!</span><div><strong>Sportlink faalt</strong><small>FC Zonneweide · sinds 27-11 (time-out)</small></div></div>
+        <div class="alert-item warn"><span class="ic warn">!</span><div><strong>Inactief</strong><small>VC De Rijp · 41 dagen geen activiteit · opgezegd per 31-12</small></div></div>
+      </div>
+      <div class="toolbar"><div class="chips" style="margin:0"><span class="chip active">Alle clubs (6)</span><span class="chip">Aandacht nodig (3)</span><span class="chip">Pro</span><span class="chip">Basis</span></div><span class="grow"></span><span class="btn-primary">+ Club aanmaken</span></div>
+      <div class="tiles">${clubs.map(tile).join('')}</div>
+      ${foot}`;
+  },
   clubs() {
     setSuper('clubs');
     const total = clubs.reduce((a, c) => a + c.amt, 0);
@@ -67,7 +119,7 @@ const screens = {
         <div class="kpi"><div class="k">Clubs</div><div class="v">6</div><div class="s">5 actief · 1 in opzegtermijn</div></div>
         <div class="kpi"><div class="k">Maandomzet excl. btw</div><div class="v">${eur(total)}</div><div class="s">Basis 3 · Pro 3</div></div>
         <div class="kpi ok"><div class="k">Ontvangen november</div><div class="v">€ 111,00</div><div class="s">3 van 6 clubs</div></div>
-        <div class="kpi warn"><div class="k">Openstaand</div><div class="v">€ 138,00</div><div class="s">waarvan € 37,50 te laat</div></div>
+        <div class="kpi warn"><div class="k">Openstaand</div><div class="v">€ 175,50</div><div class="s">waarvan € 75,00 uit eerdere maanden</div></div>
       </div>
       <div class="toolbar"><input class="input" style="max-width:18rem" value="Zoek club…" readonly><span class="grow"></span><span class="btn-primary">+ Club aanmaken</span></div>
       <table class="t">
@@ -216,6 +268,7 @@ const screens = {
     setSuper('betalingen');
     const nov = clubs.map((c) => ({ c, desc: c.plan + (c.f.toernooi ? ' + Toernooi' : ''), amt: c.amt, st: c.pay === 'late' ? 'open' : c.pay, paidAt: c.pay === 'paid' ? { 'V.V. Lekkerkerk': '03-11-2026', 'FC Zonneweide': '05-11-2026', 'VV Het Kasteel': '10-11-2026' }[c.n] : '' }));
     const okt = { c: clubs[4], period: 'okt 2026', desc: 'Pro', amt: 37.5, st: 'late', paidAt: '' };
+    const sep = { c: clubs[4], desc: 'Pro', amt: 37.5, st: 'late', paidAt: '' };
     const row = (r, per) => `<tr>
       <td>${clubCell(r.c)}</td><td>${per}</td><td>${r.desc}</td><td class="num">${eur(r.amt)}</td>
       <td>${r.st === 'paid' ? '<span class="pill paid">Betaald</span>' : r.st === 'late' ? '<span class="pill late">Te laat</span>' : '<span class="pill open">Open</span>'}</td>
@@ -225,17 +278,17 @@ const screens = {
       <h1 class="page-title">Betalingen</h1>
       <p class="page-sub">Per club per maand één regel · handmatig afvinken · bedragen excl. btw</p>
       <div class="kpis">
-        <div class="kpi"><div class="k">Gefactureerd (incl. achterstand)</div><div class="v">€ 249,00</div><div class="s">november + 1 eerdere maand</div></div>
+        <div class="kpi"><div class="k">Gefactureerd (incl. achterstand)</div><div class="v">€ 286,50</div><div class="s">november + 2 eerdere maanden</div></div>
         <div class="kpi ok"><div class="k">Ontvangen</div><div class="v">€ 111,00</div><div class="s">3 regels betaald</div></div>
-        <div class="kpi warn"><div class="k">Openstaand</div><div class="v">€ 138,00</div><div class="s">4 regels open</div></div>
+        <div class="kpi warn"><div class="k">Openstaand</div><div class="v">€ 175,50</div><div class="s">5 regels open</div></div>
         <div class="kpi"><div class="k">Ontvangen 2026 (cumulatief)</div><div class="v">€ 842,50</div><div class="s">jan – nov</div></div>
       </div>
       <div class="toolbar"><div class="chips" style="margin:0"><span class="chip">sep</span><span class="chip">okt</span><span class="chip active">nov 2026</span><span class="chip">dec</span></div>
         <select class="input" style="max-width:12rem"><option>Alle clubs</option></select><select class="input" style="max-width:12rem"><option>Alle statussen</option></select><span class="grow"></span><span class="btn-outline btn-xs">Export CSV</span></div>
       <table class="t">
         <thead><tr><th>Club</th><th>Periode</th><th>Omschrijving</th><th class="num">Bedrag excl. btw</th><th>Status</th><th>Betaald op</th><th>Afvinken</th></tr></thead>
-        <tbody>${row(okt, 'okt 2026')}${nov.map((r) => row(r, 'nov 2026')).join('')}</tbody>
-        <tfoot><tr><td colspan="3">Totaal</td><td class="num">€ 249,00</td><td colspan="3">Ontvangen € 111,00 · Openstaand € 138,00</td></tr></tfoot>
+        <tbody>${row(sep, 'sep 2026')}${row(okt, 'okt 2026')}${nov.map((r) => row(r, 'nov 2026')).join('')}</tbody>
+        <tfoot><tr><td colspan="3">Totaal</td><td class="num">€ 286,50</td><td colspan="3">Ontvangen € 111,00 · Openstaand € 175,50</td></tr></tfoot>
       </table>
       <p class="hint" style="margin-top:10px">Regels worden automatisch op de 1e van de maand aangemaakt uit de dan geldende features (prijs-momentopname). Elke afvinkactie komt met naam en tijdstip in de auditlog.</p>
       ${foot}`;

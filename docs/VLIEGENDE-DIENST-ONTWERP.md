@@ -165,7 +165,11 @@ Aandachtspunten:
 
 ## 6. SuperAdmin-portal
 
-Menu: **Clubs · Club aanmaken · Betalingen · Platforminstellingen (AI, voorwaarden, prijzen) · Audit**.
+Menu: **Dashboard · Clubs · Club aanmaken · Betalingen · Platforminstellingen (AI, voorwaarden, prijzen) · Audit**.
+
+### 6.0 Dashboard met clubtegels (mockup 6)
+
+Startpagina van de SuperAdmin: bovenaan KPI's (actieve clubs, MRR excl. btw, openstaand) en een **waarschuwingenbalk** (achterstand > 2 maanden, Sportlink faalt, inactieve club). Daaronder per club een **tegel** (grid) met groot clublogo en de clubkleur als accentrand, status actief/inactief, pakket + extra's, maandbedrag, laatste activiteit, Sportlink-status (OK / laatste sync / fout), achterstand (bedrag + aantal maanden) en gebruik (leden, % diensten ingevuld). Tegels met een probleem krijgen een rode melding; filter op "Aandacht nodig".
 
 ### 6.1 Clubs-overzicht (mockup 1)
 
@@ -500,6 +504,7 @@ Gemaakt in dezelfde stijl als de bestaande mockups (`clubplanning-mockups`), met
 | 3 | ClubAdmin — Pakket & features (diensttypes, Basis/Pro/Toernooi/Scheidsrechters, bedragen excl. btw, akkoord, Sportlink Client ID) — **zonder AI API-instellingen** | `png/3-club-features.png` |
 | 4 | SuperAdmin — betalingsoverzicht (ontvangen vs. openstaand, afvinken) | `png/4-betalingen.png` |
 | 5 | SuperAdmin — platforminstellingen: AI (provider/model/sleutel gemaskeerd, test, limiet per club, AI per club aan/uit) | `png/5-platform-ai.png` |
+| 6 | SuperAdmin — dashboard met clubs als tegels (logo + clubkleur, pakket, Sportlink-status, achterstand, gebruik; KPI's en waarschuwingenbalk) | `png/6-dashboard-tegels.png` |
 | – | Overzicht van alle mockups | `png/overzicht.png` |
 
 ![Overzicht](mockups-vliegende-dienst/png/overzicht.png)

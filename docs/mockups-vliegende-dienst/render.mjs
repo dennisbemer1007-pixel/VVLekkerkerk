@@ -11,7 +11,7 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--disable-dev-shm-usage', '--hide-scrollbars'] });
-const shots = [['clubs', '1-clubs-overzicht'], ['nieuw', '2-club-aanmaken'], ['features', '3-club-features'], ['betalingen', '4-betalingen'], ['ai', '5-platform-ai']];
+const shots = [['clubs', '1-clubs-overzicht'], ['nieuw', '2-club-aanmaken'], ['features', '3-club-features'], ['betalingen', '4-betalingen'], ['ai', '5-platform-ai'], ['dash', '6-dashboard-tegels']];
 for (const [s, f] of shots) {
   const p = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
   await p.goto(`${base}/app.html?screen=${s}`, { waitUntil: 'networkidle' });

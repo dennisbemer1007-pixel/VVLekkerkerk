@@ -108,3 +108,24 @@ table.t tfoot td { background: var(--color-muted); font-weight: 800; }
 .sidebar .sec { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.5); padding: 14px 16px 4px; font-weight: 700; }
 .role-tag { background: #1d6fb8; color: #fff; border-radius: 999px; padding: 3px 10px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
 @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } .kpis { grid-template-columns: 1fr 1fr; } .crow { grid-template-columns: 1fr; } }
+
+.alerts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+.alert-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-radius: var(--radius); border: 1px solid; font-size: 13px; }
+.alert-item strong { display: block; font-size: 13px; } .alert-item small { color: #374151; font-size: 12px; }
+.alert-item.bad { background: #fef2f2; border-color: #f87171; } .alert-item.warn { background: #fffbeb; border-color: #fbbf24; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.tile { --club: #000; background: #fff; border: 1px solid var(--color-border); border-top: 6px solid var(--club); border-left: 6px solid var(--club); border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.tile.alert { background: #fffdfd; box-shadow: 0 0 0 1px #fca5a5; }
+.tile.dim { background: #f8fafc; } .tile.dim .tile-logo { filter: grayscale(.6); opacity: .8; }
+.tile-top { display: flex; gap: 14px; align-items: center; }
+.tile-logo { width: 76px; height: 76px; flex-shrink: 0; }
+.tile-id strong { display: block; font-size: 17px; font-weight: 900; text-transform: uppercase; letter-spacing: -.01em; line-height: 1.15; }
+.tile-id small { display: block; color: #6b7280; font-size: 11px; margin: 2px 0 6px; }
+.tile-issue { background: #fee2e2; color: #7f1d1d; border: 1px solid #fca5a5; border-radius: 4px; padding: 6px 10px; font-size: 12px; font-weight: 800; }
+.tile-rows { display: grid; gap: 0; }
+.tr { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid #eef0f3; font-size: 13px; }
+.tr > span:first-child { color: #4b5563; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; flex-shrink: 0; }
+.tr .tv { text-align: right; } .tr .tv small { color: #6b7280; font-size: 11px; }
+.tr small { font-size: 11px; color: #6b7280; }
+.tile-foot { display: flex; gap: 8px; margin-top: auto; }
+.tile .bar { width: 90px; }
