@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vliegende Dienst — voorbeeldschermen</title>
+  <link rel="stylesheet" href="vd.css" />
+</head>
+<body>
+<div class="app" id="app">
+  <header class="header">
+    <div class="brand"><img id="logo" alt="" width="36" height="36" /><span class="brand-name" id="brandName"></span></div>
+    <div class="header-right"><span id="roleTag"></span><span class="user-name" id="userName"></span></div>
+  </header>
+  <div class="body">
+    <nav class="sidebar" aria-label="Menu"><ul id="sideNav"></ul></nav>
+    <main class="content" id="main"></main>
+  </div>
+</div>
+<script>
+const params = new URLSearchParams(location.search);
+const screen = params.get('screen') || 'clubs';
+const $ = (s) => document.querySelector(s);
+const eur = (c) => '€ ' + c.toFixed(2).replace('.', ',');
+
+const clubs = [
+  { n: 'V.V. Lekkerkerk', slug: 'vvlekkerkerk', logo: 'logos/lekkerkerk.svg', plan: 'Pro', f: { toernooi: 1, scheids: 1, sportlink: 1, ai: 1 }, amt: 40.5, pay: 'paid', users: 148, st: 'Actief' },
+  { n: 'FC Zonneweide', slug: 'fczonneweide', logo: 'logos/zonneweide.svg', plan: 'Pro', f: { toernooi: 1, scheids: 1, sportlink: 1, ai: 1 }, amt: 40.5, pay: 'paid', users: 96, st: 'Actief' },
+  { n: 'SV De Dijkhoek', slug: 'dijkhoek', logo: 'logos/dijkhoek.svg', plan: 'Basis', f: { toernooi: 1, scheids: 0, sportlink: 0, ai: 0 }, amt: 33, pay: 'open', users: 71, st: 'Actief' },
+  { n: 'VV Het Kasteel', slug: 'hetkasteel', init: 'HK', col: '#7c2d12', plan: 'Basis', f: { toernooi: 0, scheids: 0, sportlink: 0, ai: 0 }, amt: 30, pay: 'paid', users: 54, st: 'Actief' },
+  { n: 'SC Polderlust', slug: 'polderlust', init: 'PL', col: '#166534', plan: 'Pro', f: { toernooi: 0, scheids: 1, sportlink: 1, ai: 1 }, amt: 37.5, pay: 'late', users: 83, st: 'Actief' },
+  { n: 'VC De Rijp', slug: 'derijp', init: 'DR', col: '#6d28d9', plan: 'Basis', f: { toernooi: 0, scheids: 0, sportlink: 0, ai: 0 }, amt: 30, pay: 'open', users: 38, st: 'Opgezegd per 31-12' },
+];
+const initLogo = (c) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="${c.col}"/><text x="32" y="40" text-anchor="middle" font-family="Inter, Arial" font-size="22" font-weight="800" fill="#fff">${c.init}</text></svg>`);
+const logoOf = (c) => c.logo || initLogo(c);
+const clubCell = (c) => `<div class="club-cell"><img src="${logoOf(c)}" alt=""><div><strong>${c.n}</strong><small>/c/${c.slug}</small></div></div>`;
+const payPill = (p) => p === 'paid' ? '<span class="pill paid">Betaald</span>' : p === 'open' ? '<span class="pill open">Open</span>' : '<span class="pill late">Te laat</span>';
+const feat = (c) => {
+  const items = [['toernooi', 'Toernooi'], ['scheids', 'Scheids'], ['sportlink', 'Sportlink'], ['ai', 'AI']];
+  return `<div class="feats">${items.map(([k, l]) => `<span class="pill ${c.f[k] ? 'on' : 'off'}">${l}</span>`).join('')}</div>`;
+};
+
+const superNav = (active) => `
+  <li class="sec">Platform</li>` + [['clubs', 'Clubs'], ['nieuw', 'Club aanmaken'], ['betalingen', 'Betalingen'], ['ai', 'Instellingen'], ['audit', 'Audit']]
+  .map(([k, l]) => `<li><a class="${k === active ? 'active' : ''}">${l}</a></li>`).join('');
+const clubNav = (active) => ['Diensten', 'Planning', 'Personen', 'Teams', 'Beheer', 'Pakket & features', 'Huisstijl']
+  .map((l) => `<li><a class="${l === active ? 'active' : ''}">${l}</a></li>`).join('');
+
+function setSuper(active) {
+  document.documentElement.setAttribute('data-theme', 'platform');
+  $('#logo').src = 'logos/vliegende-dienst.svg';
+  $('#brandName').textContent = 'Vliegende Dienst · Platform';
+  $('#roleTag').innerHTML = '<span class="role-tag">SuperAdmin</span>';
+  $('#userName').textContent = 'Dennis Bemer';
+  $('#sideNav').innerHTML = superNav(active);
+}
+const foot = '<p class="footer-powered">Powered by Vliegende Dienst · alle bedragen excl. btw</p>';
+
+const screens = {
+  clubs() {
+    setSuper('clubs');
+    const total = clubs.reduce((a, c) => a + c.amt, 0);
+    $('#main').innerHTML = `
+      <h1 class="page-title">Clubs</h1>
+      <p class="page-sub">Alle verenigingen op het platform · maand: november 2026</p>
+      <div class="kpis">
+        <div class="kpi"><div class="k">Clubs</div><div class="v">6</div><div class="s">5 actief · 1 in opzegtermijn</div></div>
+        <div class="kpi"><div class="k">Maandomzet excl. btw</div><div class="v">${eur(total)}</div><div class="s">Basis 3 · Pro 3</div></div>
+        <div class="kpi ok"><div class="k">Ontvangen november</div><div class="v">€ 111,00</div><div class="s">3 van 6 clubs</div></div>
+        <div class="kpi warn"><div class="k">Openstaand</div><div class="v">€ 138,00</div><div class="s">waarvan € 37,50 te laat</div></div>
+      </div>
+      <div class="toolbar"><input class="input" style="max-width:18rem" value="Zoek club…" readonly><span class="grow"></span><span class="btn-primary">+ Club aanmaken</span></div>
+      <table class="t">
+        <thead><tr><th>Club</th><th>Status</th><th>Pakket</th><th>Features</th><th class="num">Gebruikers</th><th class="num">Maandbedrag</th><th>Betaling nov</th><th></th></tr></thead>
+        <tbody>${clubs.map((c) => `<tr>
+          <td>${clubCell(c)}</td><td>${c.st}</td>
+          <td><span class="pill ${c.plan === 'Pro' ? 'pro' : 'basis'}">${c.plan}</span></td>
+          <td>${feat(c)}</td><td class="num">${c.users}</td><td class="num"><strong>${eur(c.amt)}</strong></td>
+          <td>${payPill(c.pay)}</td><td><span class="btn-outline btn-xs">Beheer</span></td></tr>`).join('')}</tbody>
+        <tfoot><tr><td colspan="5">Totaal per maand (excl. btw)</td><td class="num">${eur(total)}</td><td colspan="2"></td></tr></tfoot>
+      </table>
+      <p class="hint" style="margin-top:10px">AI-feature en Sportlink worden per club door de SuperAdmin aan/uit gezet; instellingen (sleutel, provider, model) staan onder <strong>Platforminstellingen</strong>.</p>
+      ${foot}`;
+  },
+
+  nieuw() {
+    setSuper('nieuw');
+    $('#main').innerHTML = `
+      <h1 class="page-title">Club aanmaken</h1>
+      <p class="page-sub">Clubgegevens, huisstijl en eerste ClubAdmin in één keer. De ClubAdmin kan de huisstijl later zelf aanpassen.</p>
+      <div class="grid2">
+        <div class="stack">
+          <div class="card"><h2><span class="step">1</span> Clubgegevens</h2>
+            <div class="fields">
+              <div><label class="label">Clubnaam</label><input class="input" id="inName" value="ZVV Vlietstreek"></div>
+              <div><label class="label">Clubcode (URL)</label><input class="input" value="vlietstreek"><div class="hint">✓ beschikbaar · /c/vlietstreek</div></div>
+              <div><label class="label">Plaats</label><input class="input" value="Vlietwijk"></div>
+              <div><label class="label">Contact e-mail club</label><input class="input" value="secretaris@zvvvlietstreek.nl"></div>
+              <div><label class="label">Pakket bij start</label><select class="input"><option>Basis — € 30,00 / maand excl. btw</option></select></div>
+              <div><label class="label">Seizoensstart</label><select class="input"><option>Augustus</option></select></div>
+            </div></div>
+
+          <div class="card"><h2><span class="step">2</span> Huisstijl</h2>
+            <label class="label">Clublogo</label>
+            <div class="logo-up"><img id="upLogo" src="logos/vlietstreek.svg" alt=""><div><strong style="font-size:14px">logo-vlietstreek.svg</strong><div class="hint">SVG gesaneerd · 2,1 kB · PNG, JPG of SVG tot 1 MB</div></div><span style="margin-left:auto" class="btn-outline btn-xs">Ander logo kiezen</span></div>
+            <div class="colors">
+              <div class="crow"><div class="nm"><strong>Hoofdkleur</strong><span>header, knoppen</span></div><input type="color" id="cPrimary" value="#0f766e"><input class="input" id="hPrimary" value="#0F766E" readonly><span></span></div>
+              <div class="crow"><div class="nm"><strong>Accent</strong><span>links, highlights</span></div><input type="color" id="cAccent" value="#c2610c"><input class="input" id="hAccent" value="#C2610C" readonly><span></span></div>
+              <div class="crow"><div class="nm"><strong>Achtergrond / tekst</strong><span>tekstkleur automatisch</span></div><input type="color" id="cBg" value="#f6f4ee"><input class="input" id="hBg" value="#F6F4EE" readonly><span></span></div>
+            </div>
+            <div class="checks" id="checks"></div>
+          </div>
+
+          <div class="card"><h2><span class="step">3</span> Eerste ClubAdmin</h2>
+            <div class="fields">
+              <div><label class="label">Naam</label><input class="input" value="Sanne van Dijk"></div>
+              <div><label class="label">E-mailadres</label><input class="input" value="sanne@zvvvlietstreek.nl"></div>
+              <div class="full"><label class="label">Uitnodigingsmail</label><div class="log">✉ Sanne ontvangt een uitnodiging in de huisstijl van de club (logo + hoofdkleur) met een link om een wachtwoord in te stellen (14 dagen geldig, opnieuw te versturen).</div></div>
+            </div></div>
+          <div class="actions"><span class="btn-primary">Club aanmaken en uitnodiging versturen</span><span class="btn-outline">Annuleren</span></div>
+        </div>
+
+        <div class="pv" id="pv"></div>
+      </div>${foot}`;
+
+    const lum = (h) => { const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+    const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const P = $('#cPrimary').value, A = $('#cAccent').value, B = $('#cBg').value;
+    const text = cr(B, '#111111') >= cr(B, '#ffffff') ? '#111111' : '#ffffff';
+    const onP = cr(P, '#ffffff') >= cr(P, '#111111') ? '#ffffff' : '#111111';
+    const rows = [
+      ['Tekst (' + (text === '#111111' ? 'donker' : 'licht') + ') op achtergrond', cr(text, B), 4.5, 4.5],
+      ['Tekst (' + (onP === '#ffffff' ? 'wit' : 'donker') + ') op hoofdkleur — knoppen & header', cr(onP, P), 4.5, 4.5],
+      ['Accent op achtergrond — knoppen en pictogrammen', cr(A, B), 3, 4.5],
+    ];
+    $('#checks').innerHTML = rows.map(([l, r, min, good]) => {
+      const st = r >= good ? 'ok' : r >= min ? 'warn' : 'bad';
+      const sym = st === 'ok' ? '✓' : st === 'warn' ? '!' : '✕';
+      const msg = st === 'ok' ? 'voldoende' : st === 'warn' ? 'ok voor pictogrammen, niet voor kleine linktekst' : 'onvoldoende — opslaan geblokkeerd';
+      return `<div class="check"><span class="ic ${st}">${sym}</span><span>${l}<br><small style="color:#6b7280">${msg}</small></span><span class="r">${r.toFixed(1)} : 1 ${st === 'warn' ? '<span class="btn-outline btn-xs suggest">Leesbare variant</span>' : ''}</span></div>`;
+    }).join('') + `<div class="check" style="background:#f8fafc"><span class="ic ok">✓</span><span><strong>Geen blokkerende fouten</strong> — opslaan toegestaan (1 waarschuwing)</span></div>`;
+
+    $('#pv').innerHTML = `
+      <p class="pv-label">Live voorbeeld · app</p>
+      <div class="pv-app" style="background:${B};color:${text}">
+        <div class="pv-head" style="background:${P};color:${onP}"><img src="logos/vlietstreek.svg" alt=""><span>ZVV Vlietstreek</span></div>
+        <div class="pv-body">
+          <div class="pv-card" style="border-left-color:${A}"><b>Bardienst · zaterdag 13:30</b>Nog 1 plek vrij · Veld 2</div>
+          <div><span class="pv-btn" style="background:${P};color:${onP}">Inschrijven</span> <span class="pv-btn" style="border:2px solid ${P};color:${P}">Ruilen</span></div>
+          <div>Meer in de <span class="pv-link" style="color:${A}">agenda</span> <span class="pv-chip" style="background:${A};color:${cr(A,'#fff')>=cr(A,'#111')?'#fff':'#111'}">Open</span></div>
+        </div>
+      </div>
+      <p class="pv-label">Live voorbeeld · e-mail</p>
+      <div class="pv-mail"><div class="mh" style="background:${P};color:${onP}"><img src="logos/vlietstreek.svg" alt=""> ZVV Vlietstreek</div>
+        <div class="mb">Hoi Sanne, welkom bij Vliegende Dienst! <span class="pv-link" style="color:${P}">Stel je wachtwoord in</span> om te starten.</div></div>
+      <p class="hint" style="margin-top:8px">Contrast gemeten volgens WCAG: tekst ≥ 4,5 : 1, pictogrammen ≥ 3 : 1.</p>`;
+  },
+
+  features() {
+    document.documentElement.setAttribute('data-theme', 'dijkhoek');
+    $('#logo').src = 'logos/dijkhoek.svg';
+    $('#brandName').textContent = 'SV De Dijkhoek';
+    $('#roleTag').innerHTML = '<span class="role-tag" style="background:#fff;color:#b42318">ClubAdmin</span>';
+    $('#userName').textContent = 'Marieke Bos';
+    $('#sideNav').innerHTML = clubNav('Pakket & features');
+    $('#main').innerHTML = `
+      <h1 class="page-title">Pakket &amp; features</h1>
+      <p class="page-sub">Kies wat SV De Dijkhoek gebruikt. Bedragen per maand, <strong>excl. btw</strong>. Maandelijks opzegbaar.</p>
+      <div class="grid2">
+        <div class="stack">
+          <div class="card"><h2>Diensttypes van de club</h2>
+            <div class="types"><span class="type"><i style="background:#b42318"></i>Bardienst</span><span class="type"><i style="background:#d97706"></i>Keukendienst</span><span class="type add">+ Diensttype toevoegen <span class="pill pro">Pro</span></span></div>
+            <p class="hint">Basis bevat Bar en Keuken. Met Pro voeg je eigen diensttypes toe (bijv. Kantine, Wedstrijdtafel, Terreindienst).</p></div>
+
+          <div class="card"><h2>Pakket</h2>
+            <div class="plan">
+              <div class="plan-row"><span class="radio"></span><div><h3>Basis</h3><p>Planning, inschrijven, ruilen, mails, agenda · diensttypes Bar + Keuken</p></div><div class="price">${eur(30)}<small>per maand</small></div></div>
+              <div class="plan-row sel"><span class="radio on"></span><div><h3>Pro <span class="pill pro">Nieuw gekozen</span></h3><p>Alles van Basis + <strong>Sportlink-koppeling</strong> + <strong>meer diensttypes</strong> + scheidsrechters + AI-functie</p></div><div class="price">${eur(37.5)}<small>i.p.v. € 30,00</small></div></div>
+            </div>
+            <div style="margin-top:12px">
+              <label class="label">Sportlink Client ID <span style="text-transform:none;color:#b42318">(verplicht voor Pro)</span></label>
+              <input class="input" value="a1B2c3D4e5" readonly style="max-width:22rem">
+              <div class="valid"><span class="ic ok">✓</span> Geldig — gecontroleerd bij Sportlink zojuist</div>
+              <div class="hint">Pro kan alleen worden aangezet met een geldig Client ID.</div>
+            </div></div>
+
+          <div class="card"><h2>Extra modules</h2>
+            <div class="plan">
+              <div class="plan-row sel"><span class="cb on">✓</span><div><h3>Toernooi</h3><p>Velden, poules, wedstrijden en uitslagen</p></div><div class="price">+ ${eur(3)}<small>per maand</small></div></div>
+              <div class="plan-row inc"><span class="cb on">✓</span><div><h3>Scheidsrechters</h3><p>Indeling en ruilen — <strong>inbegrepen in Pro</strong> (bij Basis: + € 3,00)</p></div><div class="price">inbegrepen<small>in Pro</small></div></div>
+              <div class="plan-row inc"><span class="cb on">✓</span><div><h3>AI-functie</h3><p>Ingeschakeld door Vliegende Dienst voor Pro-clubs. Geen instellingen nodig — API-sleutel en model worden centraal beheerd.</p></div><div class="price">inbegrepen<small>in Pro</small></div></div>
+            </div></div>
+        </div>
+
+        <div class="stack pv">
+          <div class="sum">
+            <div class="label" style="margin-bottom:6px">Nieuw maandbedrag</div>
+            <div class="row"><span>Pro</span><span>${eur(37.5)}</span></div>
+            <div class="row"><span>Toernooi</span><span>${eur(3)}</span></div>
+            <div class="row"><span>Scheidsrechters, AI</span><span>inbegrepen</span></div>
+            <div class="row tot"><span>Totaal</span><span>${eur(40.5)}</span></div>
+            <div class="excl">excl. btw · nu: ${eur(33)} (Basis + Toernooi)</div>
+            <div class="excl" style="margin-top:2px">Ingang: direct na opslaan</div>
+          </div>
+          <div class="card">
+            <div class="terms"><span class="cb on">✓</span><span>Ik ga namens <strong>SV De Dijkhoek</strong> akkoord met de <u>voorwaarden</u> (versie 1.0), de <u>verwerkersovereenkomst</u> en het nieuwe maandbedrag van ${eur(40.5)} excl. btw.</span></div>
+            <div class="log">Wordt vastgelegd: <strong>wie</strong> (Marieke Bos, marieke@dijkhoek.nl), <strong>wanneer</strong> (datum en tijd), versie en gekozen pakket.<br>Laatst akkoord: Marieke Bos · 3 sep 2026, 14:12 · v1.0 (Basis + Toernooi)</div>
+            <div class="actions" style="margin-top:12px"><span class="btn-primary">Wijzigingen opslaan</span><span class="btn-outline">Annuleren</span></div>
+          </div>
+          <div class="card"><div class="label">Contract</div><p style="margin:0 0 8px;font-size:13px">Maandelijks opzegbaar: opzegging gaat in per einde van de lopende maand.</p><span class="btn-outline btn-xs">Contract opzeggen</span> <span class="btn-outline btn-xs">Voorwaarden (pdf)</span></div>
+        </div>
+      </div>${foot}`;
+  },
+
+  betalingen() {
+    setSuper('betalingen');
+    const nov = clubs.map((c) => ({ c, desc: c.plan + (c.f.toernooi ? ' + Toernooi' : ''), amt: c.amt, st: c.pay === 'late' ? 'open' : c.pay, paidAt: c.pay === 'paid' ? { 'V.V. Lekkerkerk': '03-11-2026', 'FC Zonneweide': '05-11-2026', 'VV Het Kasteel': '10-11-2026' }[c.n] : '' }));
+    const okt = { c: clubs[4], period: 'okt 2026', desc: 'Pro', amt: 37.5, st: 'late', paidAt: '' };
+    const row = (r, per) => `<tr>
+      <td>${clubCell(r.c)}</td><td>${per}</td><td>${r.desc}</td><td class="num">${eur(r.amt)}</td>
+      <td>${r.st === 'paid' ? '<span class="pill paid">Betaald</span>' : r.st === 'late' ? '<span class="pill late">Te laat</span>' : '<span class="pill open">Open</span>'}</td>
+      <td>${r.paidAt || '—'}</td>
+      <td><span class="cb ${r.st === 'paid' ? 'on' : ''}">${r.st === 'paid' ? '✓' : ''}</span> <span style="font-size:12px;margin-left:4px">${r.st === 'paid' ? 'Ongedaan maken' : 'Markeer betaald'}</span></td></tr>`;
+    $('#main').innerHTML = `
+      <h1 class="page-title">Betalingen</h1>
+      <p class="page-sub">Per club per maand één regel · handmatig afvinken · bedragen excl. btw</p>
+      <div class="kpis">
+        <div class="kpi"><div class="k">Gefactureerd (incl. achterstand)</div><div class="v">€ 249,00</div><div class="s">november + 1 eerdere maand</div></div>
+        <div class="kpi ok"><div class="k">Ontvangen</div><div class="v">€ 111,00</div><div class="s">3 regels betaald</div></div>
+        <div class="kpi warn"><div class="k">Openstaand</div><div class="v">€ 138,00</div><div class="s">4 regels open</div></div>
+        <div class="kpi"><div class="k">Ontvangen 2026 (cumulatief)</div><div class="v">€ 842,50</div><div class="s">jan – nov</div></div>
+      </div>
+      <div class="toolbar"><div class="chips" style="margin:0"><span class="chip">sep</span><span class="chip">okt</span><span class="chip active">nov 2026</span><span class="chip">dec</span></div>
+        <select class="input" style="max-width:12rem"><option>Alle clubs</option></select><select class="input" style="max-width:12rem"><option>Alle statussen</option></select><span class="grow"></span><span class="btn-outline btn-xs">Export CSV</span></div>
+      <table class="t">
+        <thead><tr><th>Club</th><th>Periode</th><th>Omschrijving</th><th class="num">Bedrag excl. btw</th><th>Status</th><th>Betaald op</th><th>Afvinken</th></tr></thead>
+        <tbody>${row(okt, 'okt 2026')}${nov.map((r) => row(r, 'nov 2026')).join('')}</tbody>
+        <tfoot><tr><td colspan="3">Totaal</td><td class="num">€ 249,00</td><td colspan="3">Ontvangen € 111,00 · Openstaand € 138,00</td></tr></tfoot>
+      </table>
+      <p class="hint" style="margin-top:10px">Regels worden automatisch op de 1e van de maand aangemaakt uit de dan geldende features (prijs-momentopname). Elke afvinkactie komt met naam en tijdstip in de auditlog.</p>
+      ${foot}`;
+  },
+
+  ai() {
+    setSuper('ai');
+    const usage = { 'V.V. Lekkerkerk': [212, 500], 'FC Zonneweide': [38, 500], 'SV De Dijkhoek': [0, 0], 'VV Het Kasteel': [0, 0], 'SC Polderlust': [144, 300], 'VC De Rijp': [0, 0] };
+    $('#main').innerHTML = `
+      <h1 class="page-title">Platforminstellingen</h1>
+      <p class="page-sub">AI-functie voor alle clubs · één sleutel · alleen zichtbaar voor SuperAdmin</p>
+      <div class="chips"><span class="chip active">AI</span><span class="chip">Prijzen</span><span class="chip">Voorwaarden</span><span class="chip">Mailteksten</span></div>
+      <div class="grid2" style="grid-template-columns:1fr 1fr">
+        <div class="card"><h2>AI-koppeling (platform)</h2>
+          <div class="fields">
+            <div><label class="label">Provider</label><select class="input"><option>Provider A (EU-regio)</option></select></div>
+            <div><label class="label">Model</label><input class="input" value="standaard-model-v1"></div>
+            <div class="full"><label class="label">API-sleutel</label><input class="input" value="sk-••••••••••••••••••••a1b2" readonly>
+              <div class="hint">Versleuteld opgeslagen (AES-256-GCM) · nooit zichtbaar voor clubs · <span class="pv-link" style="color:var(--color-accent)">Sleutel vervangen</span></div></div>
+            <div><label class="label">Standaardlimiet per club</label><input class="input" value="500 aanroepen / maand"></div>
+            <div><label class="label">Gebruikers-limiet</label><input class="input" value="20 per uur per persoon"></div>
+          </div>
+          <div class="actions" style="margin-top:12px"><span class="btn-primary">Opslaan</span><span class="btn-outline">Test verbinding</span></div>
+          <div class="valid"><span class="ic ok">✓</span> Laatste test: verbinding OK · vandaag 09:12</div>
+          <hr style="border:0;border-top:1px solid var(--color-border);margin:14px 0">
+          <div class="toolbar" style="margin:0"><span class="sw on"></span><div><strong style="font-size:14px">AI globaal ingeschakeld</strong><div class="hint" style="margin:0">Noodstop: zet AI voor alle clubs direct uit.</div></div></div>
+        </div>
+        <div class="stack">
+          <div class="note"><strong>Verhuisd van clubinstellingen.</strong> De ClubAdmin ziet geen AI API-instellingen meer. De sleutel van V.V. Lekkerkerk is bij de migratie overgenomen als platformsleutel (versleuteld).</div>
+          <div class="card"><h2>Migratiestatus</h2>
+            <div class="check" style="border:0;padding:4px 0"><span class="ic ok">✓</span> Platformsleutel ingesteld (overgenomen van club 1)</div>
+            <div class="check" style="border:0;padding:4px 0"><span class="ic ok">✓</span> AI-feature aan voor club 1</div>
+            <div class="check" style="border:0;padding:4px 0"><span class="ic warn">!</span> Oude clubvelden nog aanwezig — wissen na verificatie</div></div>
+        </div>
+      </div>
+      <h2 style="font-size:14px;font-weight:900;text-transform:uppercase;letter-spacing:.04em;margin:20px 0 8px">AI per club</h2>
+      <table class="t">
+        <thead><tr><th>Club</th><th>Pakket</th><th>AI-functie</th><th class="num">Limiet / maand</th><th>Verbruik november</th></tr></thead>
+        <tbody>${clubs.map((c) => { const [u, l] = usage[c.n]; const on = c.f.ai; return `<tr><td>${clubCell(c)}</td><td><span class="pill ${c.plan === 'Pro' ? 'pro' : 'basis'}">${c.plan}</span></td>
+          <td><span class="sw ${on ? 'on' : ''}"></span> <span style="font-size:12px;margin-left:6px">${on ? 'Aan' : 'Uit'}</span></td>
+          <td class="num">${on ? l : '—'}</td>
+          <td>${on ? `<span class="bar"><i class="${u / l > .8 ? 'hi' : ''}" style="width:${Math.round(u / l * 100)}%"></i></span> <span style="font-size:12px;margin-left:6px">${u} / ${l}</span>` : '—'}</td></tr>`; }).join('')}</tbody>
+      </table>
+      ${foot}`;
+  },
+};
+(screens[screen] || screens.clubs)();
+</script>
+</body>
+</html>

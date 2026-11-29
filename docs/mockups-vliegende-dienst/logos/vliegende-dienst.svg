@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Vliegende Dienst">
+  <rect width="64" height="64" rx="14" fill="#1d6fb8"/>
+  <path d="M10 36 L52 14 L40 50 L31 38 Z" fill="#fff"/>
+  <path d="M31 38 L52 14 L28 33 Z" fill="#cfe3f5"/>
+</svg>
