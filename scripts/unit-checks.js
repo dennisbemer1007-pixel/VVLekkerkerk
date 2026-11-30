@@ -2791,6 +2791,173 @@ function pdfPlainTextFromBuf(buf) {
   );
 }
 
+// Chantal 30-11: zaterdag 5 dec stonden er 3 namen op de dienst, maar op het rooster maar 2.
+// Teamplek-inschrijvingen buiten de gereserveerde teamplekken werden weggelaten.
+{
+  const person = (name) => ({ name });
+  const o9 = { id: 9, name: 'O9-3JM' };
+  const mo15 = { id: 15, name: 'MO15-1' };
+  const morning = {
+    id: 501,
+    type: 'BAR',
+    slot: 'MORNING',
+    date: '2026-12-05',
+    time: '07:30 - 12:00',
+    required: 3,
+    active: true,
+    draft: false,
+    enrollments: [
+      { kind: 'PERSONAL', source: 'SELF', person: person('Stan Burggraaf') },
+      { kind: 'TEAM', source: 'TEAM', forTeamId: 9, forTeam: o9, person: person('Ellen Beumer') },
+      { kind: 'TEAM', source: 'TEAM', forTeamId: 9, forTeam: o9, person: person('Fenna Derde') },
+    ],
+    teamDuties: [{ teamId: 9, reserved: 1, team: o9 }],
+  };
+  const afternoon = {
+    id: 502,
+    type: 'BAR',
+    slot: 'AFTERNOON',
+    date: '2026-12-05',
+    time: '12:00 - 16:30',
+    required: 3,
+    active: true,
+    draft: false,
+    enrollments: [
+      { kind: 'PERSONAL', source: 'SELF', person: person('Kyra van den Heuvel') },
+      { kind: 'TEAM', source: 'TEAM', forTeamId: 15, forTeam: mo15, person: person('Rik de Braber') },
+      // team zonder (meer) teamdienst-regel op deze dienst
+      { kind: 'TEAM', source: 'TEAM', forTeamId: 77, forTeam: { id: 77, name: 'JO8-1' }, person: person('Sven Zonderregel') },
+    ],
+    teamDuties: [{ teamId: 15, reserved: 1, team: mo15 }],
+  };
+  const kitchen = {
+    id: 503,
+    type: 'KITCHEN',
+    slot: 'AFTERNOON',
+    date: '2026-12-05',
+    time: '13:00 - 16:00',
+    required: 3,
+    active: true,
+    draft: false,
+    enrollments: [
+      { kind: 'PERSONAL', person: person('Thijs van Strien') },
+      { kind: 'PERSONAL', person: person('Dana den Boer') },
+      { kind: 'PERSONAL', person: person('Abu Koroma') },
+    ],
+    teamDuties: [],
+  };
+  const row = (type, slot) => SLOT_ROWS.find((r) => r.type === type && r.slot === slot);
+  const cell = (service, r) => slotCellText(servicesForSlotRow([service], r));
+  const morningText = cell(morning, row('BAR', 'MORNING'));
+  const afternoonText = cell(afternoon, row('BAR', 'AFTERNOON'));
+  assert(
+    'rooster-cel toont alle 3 ingeschreven namen (extra teamplek-inschrijving blijft zichtbaar)',
+    ['Stan Burggraaf', 'Ellen Beumer (O9-3JM)', 'Fenna Derde (O9-3JM)'].every((n) => morningText.includes(n)) &&
+      !/open plek/.test(morningText),
+  );
+  assert(
+    'rooster-cel toont ook teamplek-inschrijving van een team zonder teamdienst-regel',
+    ['Kyra van den Heuvel', 'Rik de Braber (MO15-1)', 'Sven Zonderregel (JO8-1)'].every((n) => afternoonText.includes(n)) &&
+      !/open plek/.test(afternoonText),
+  );
+  assert(
+    'open plekken blijven kloppen: 2 namen bij required 3 = 1 open plek',
+    slotCellText([{ ...morning, required: 3, enrollments: morning.enrollments.slice(0, 2) }]) ===
+      'Stan Burggraaf, Ellen Beumer (O9-3JM), open plek',
+  );
+  assert(
+    'noShow en dubbele namen blijven buiten de cel',
+    slotCellText([
+      {
+        ...morning,
+        enrollments: [
+          ...morning.enrollments,
+          { kind: 'TEAM', noShow: true, forTeamId: 9, forTeam: o9, person: person('Weggebleven Wim') },
+        ],
+      },
+    ]).includes('Weggebleven Wim') === false,
+  );
+
+  // Hele PDF: elke naam staat er echt in (niet alleen in de celtekst-helper).
+  const services = [morning, afternoon, kitchen];
+  const from = new Date('2026-11-30T00:00:00');
+  const to = new Date('2027-01-10T23:59:59');
+  const plan = planRosterDocument({ services, from, to, maxWeeks: 6 });
+  const doc = new PDFDocument({ size: plan.pageSize || 'A4', layout: 'landscape', margin: 0 });
+  const chunks = [];
+  doc.on('data', (c) => chunks.push(c));
+  const ended = new Promise((resolve) => doc.on('end', resolve));
+  renderPlanningRoster(doc, {
+    services,
+    from,
+    to,
+    generatedAt: new Date('2026-11-30T17:51:45.000Z'),
+    official: true,
+    maxWeeks: 6,
+    pageSize: plan.pageSize || 'A4',
+  });
+  doc.end();
+  await ended;
+  const pdfText = pdfPlainTextFromBuf(Buffer.concat(chunks));
+  const expectedNames = [
+    'Stan Burggraaf',
+    'Ellen Beumer',
+    'Fenna Derde',
+    'Kyra van den Heuvel',
+    'Rik de Braber',
+    'Sven Zonderregel',
+    'Thijs van Strien',
+    'Dana den Boer',
+    'Abu Koroma',
+  ];
+  assert(
+    'rooster-PDF zaterdag 5 dec: 3 ingeschreven namen per dienst staan er allemaal in',
+    expectedNames.every((name) => pdfText.includes(name)),
+  );
+}
+
+// Volle weekenden: elke zaterdag-/zondagrij 3 namen in alle 6 weken; geen naam mag wegvallen.
+{
+  const from = new Date('2026-11-30T00:00:00');
+  const to = new Date('2027-01-10T23:59:59');
+  const services = [];
+  const names = [];
+  let id = 900;
+  for (let week = 0; week < 6; week += 1) {
+    for (const [dayOffset, rows] of [[5, SLOT_ROWS], [6, SUNDAY_SLOT_ROWS]]) {
+      const date = new Date(from);
+      date.setDate(date.getDate() + week * 7 + dayOffset);
+      for (const row of rows) {
+        const people = [0, 1, 2].map((n) => `Vrijwilliger${week}${dayOffset}${row.type[0]}${row.slot[0]}${n}`);
+        names.push(...people);
+        services.push({
+          id: (id += 1),
+          type: row.type,
+          slot: row.slot,
+          date,
+          time: row.time,
+          required: 3,
+          active: true,
+          draft: false,
+          enrollments: people.map((name) => ({ kind: 'PERSONAL', person: { name } })),
+          teamDuties: [],
+        });
+      }
+    }
+  }
+  const plan = planRosterDocument({ services, from, to, maxWeeks: 6 });
+  const doc = new PDFDocument({ size: plan.pageSize || 'A4', layout: 'landscape', margin: 0 });
+  const chunks = [];
+  doc.on('data', (c) => chunks.push(c));
+  const ended = new Promise((resolve) => doc.on('end', resolve));
+  renderPlanningRoster(doc, { services, from, to, official: true, maxWeeks: 6, pageSize: plan.pageSize || 'A4' });
+  doc.end();
+  await ended;
+  const pdfText = pdfPlainTextFromBuf(Buffer.concat(chunks));
+  const missing = names.filter((name) => !pdfText.includes(name));
+  assert('volle weekenden (3 namen per dienst, 6 weken): geen enkele naam ontbreekt in de PDF', missing.length === 0);
+}
+
 {
   const beheerSrc = fs.readFileSync(
     path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/frontend/pages/Beheer.jsx'),

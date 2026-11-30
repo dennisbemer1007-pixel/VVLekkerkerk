@@ -177,7 +177,7 @@ export function namesOnly(service) {
   return names;
 }
 
-function teamSpotTokens(service) {
+function teamSpotTokens(service, usedEnrollments = new Set()) {
   const duties = service?.teamDuties || [];
   const named = (service?.enrollments || []).filter((row) => row.kind === 'TEAM' && !row.noShow);
   const tokens = [];
@@ -189,6 +189,7 @@ function teamSpotTokens(service) {
     for (let index = 0; index < reserved; index += 1) {
       const enrollment = forTeam[index];
       if (enrollment?.person?.name) {
+        usedEnrollments.add(enrollment);
         const team =
           duty.team?.name || enrollment.forTeam?.name || teamName;
         tokens.push({
@@ -197,6 +198,23 @@ function teamSpotTokens(service) {
         });
       } else tokens.push({ kind: 'team', text: teamName });
     }
+  }
+  return tokens;
+}
+
+/**
+ * Teamplek-inschrijvingen die niet in een gereserveerde teamplek passen:
+ * meer namen dan 'reserved', een team zonder teamdienst-regel (meer), of kind TEAM zonder team.
+ * Deze mogen nooit uit het rooster verdwijnen: wie ingeschreven staat, staat op het rooster.
+ */
+function unplacedTeamEnrollmentTokens(service, usedEnrollments) {
+  const tokens = [];
+  for (const row of service?.enrollments || []) {
+    if (row.kind !== 'TEAM' || row.noShow || usedEnrollments.has(row)) continue;
+    const name = row.person?.name;
+    if (!name) continue;
+    const team = row.forTeam?.name || '';
+    tokens.push({ kind: 'name', text: team ? `${name} (${team})` : name });
   }
   return tokens;
 }
@@ -217,7 +235,9 @@ function openSpotTokens(service) {
       text: team ? `${row.person.name} (${team})` : row.person.name,
     });
   }
-  tokens.push(...teamSpotTokens(service));
+  const usedEnrollments = new Set();
+  tokens.push(...teamSpotTokens(service, usedEnrollments));
+  tokens.push(...unplacedTeamEnrollmentTokens(service, usedEnrollments));
   if (!tokens.length) {
     for (const name of namesOnly(service)) tokens.push({ kind: 'name', text: name });
   }
@@ -384,6 +404,14 @@ export function wrapRosterCellText(text) {
   return parts.join('\n');
 }
 
+/** Echte regelhoogte van PDFKit voor Helvetica: (ascender + |descender| + lineGap) = 1,156 x lettergrootte, plus lineGap 0,2. */
+export function rosterLineHeight(fontSize) {
+  return fontSize * 1.156 + 0.2;
+}
+
+/** Binnenmarge boven + onder in een cel (2 + 2). */
+const ROW_PAD = 4;
+
 /** Schatting regels tekst in een cel (Helvetica ≈ 0.5× fontSize per teken). */
 export function estimateCellLines(text, width, fontSize, pad = 1.5) {
   const wrapped = wrapRosterCellText(text);
@@ -428,8 +456,8 @@ export function computeRosterPageLayout({
   let titleSize = 11.5;
   let headerH = 20;
   let sectionH = 11;
-  let lineH = cellSize + 0.8;
-  let rowH = Math.max(15.5, maxLinesPerRow * lineH + 3);
+  let lineH = rosterLineHeight(cellSize);
+  let rowH = Math.max(15.5, maxLinesPerRow * lineH + ROW_PAD);
 
   const needed = () => headerH + sectionCount * sectionH + totalRows * rowH;
 
@@ -441,8 +469,8 @@ export function computeRosterPageLayout({
     titleSize = Math.max(9, titleSize - 0.15);
     headerH = Math.max(14, headerH - 0.25);
     sectionH = Math.max(8, sectionH - 0.2);
-    lineH = cellSize + 0.7;
-    rowH = Math.max(cellSize + 2, maxLinesPerRow * lineH + 2);
+    lineH = rosterLineHeight(cellSize);
+    rowH = Math.max(cellSize + 2, maxLinesPerRow * lineH + ROW_PAD);
   }
 
   // Herbepaal regels bij dit lettertype (dunnere kolom = meer wraps).
@@ -455,16 +483,16 @@ export function computeRosterPageLayout({
   // Eén regel: leesbare minimumhoogte; meerdere naamregels: hoogte volgt het aantal regels.
   rowH = Math.max(
     linesNeeded <= 1 ? 15.5 : cellSize + 2,
-    linesNeeded * (cellSize + 0.7) + 2,
+    linesNeeded * rosterLineHeight(cellSize) + ROW_PAD,
   );
 
   while (needed() > budget && cellSize > 3.4) {
     cellSize -= 0.15;
     labelSize = Math.max(3.2, labelSize - 0.1);
-    lineH = cellSize + 0.65;
+    lineH = rosterLineHeight(cellSize);
     rowH = Math.max(
       linesNeeded <= 1 ? Math.min(15.5, cellSize + 10) : cellSize + 2,
-      linesNeeded * lineH + 2,
+      linesNeeded * lineH + ROW_PAD,
     );
     headerH = Math.max(13, headerH - 0.15);
     sectionH = Math.max(7.5, sectionH - 0.1);
@@ -491,7 +519,7 @@ export function computeRosterPageLayout({
   const comfortable =
     !forcedFit &&
     cellSize >= 4.2 &&
-    rowH + 0.01 >= Math.min(naturalRowH, maxLinesPerRow * (cellSize + 0.7) + 2) - 0.5;
+    rowH + 0.01 >= Math.min(naturalRowH, maxLinesPerRow * rosterLineHeight(cellSize) + ROW_PAD) - 0.5;
 
   return {
     top,
@@ -539,6 +567,9 @@ export function chooseRosterPageSize(opts = {}) {
   return { pageSize: 'A3', layout: { ...a3, pageSize: 'A3' } };
 }
 
+/** Kleinste lettergrootte in een roostercel als de tekst anders niet past. */
+const MIN_CELL_FONT = 2.8;
+
 function drawCell(doc, x, y, w, h, text, opts = {}) {
   const {
     bold = false,
@@ -560,16 +591,25 @@ function drawCell(doc, x, y, w, h, text, opts = {}) {
   const prevX = doc.x;
   const prevY = doc.y;
   // Clip + y terugzetten: voorkomt dat PDFKit bij wrap zelf een pagina opent.
-  // Geen ellipsis: namen blijven volledig (cel is hoog genoeg geschaald).
+  // Geen ellipsis en GEEN height-optie: PDFKit laat bij 'height' stilletjes regels weg als de
+  // tekst iets hoger is dan de cel (zo verdween de 3e naam van een dienst uit het rooster).
+  // Past de tekst niet, dan wordt het lettertype voor die cel iets kleiner: alle namen blijven staan.
   doc.save();
   doc.rect(x, y, w, h).clip();
+  const textWidth = w - pad * 2;
+  const textHeight = Math.max(4, h - pad * 2);
+  let fontSize = size;
+  doc.font(bold ? 'Helvetica-Bold' : 'Helvetica');
+  while (fontSize > MIN_CELL_FONT) {
+    doc.fontSize(fontSize);
+    if (doc.heightOfString(display, { width: textWidth, lineGap: 0.2 }) <= textHeight + 0.01) break;
+    fontSize = Math.max(MIN_CELL_FONT, fontSize - 0.2);
+  }
   doc
     .fillColor(isClosed ? '#888888' : color)
-    .font(bold ? 'Helvetica-Bold' : 'Helvetica')
-    .fontSize(size)
+    .fontSize(fontSize)
     .text(display, x + pad, y + pad, {
-      width: w - pad * 2,
-      height: Math.max(4, h - pad * 2),
+      width: textWidth,
       align,
       ellipsis: false,
       lineGap: 0.2,
