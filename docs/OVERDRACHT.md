@@ -252,7 +252,7 @@ Onderstaande punten zijn tijdens de code-audit geïdentificeerd en bewust **niet
    - `src/backend/lib/unpublishedAutoRepair.js`
    - `src/backend/lib/weekdayTeamDutyRepair.js`
    *(Daarnaast bevat `scripts/render-start.js` algemene herstelhelpers uit `src/backend/lib/liveRepairs.js` en `src/backend/lib/restoreMissingSecondPlanning.js`.)*
-2. **Grote bestanden voor toekomstige refactors:**
-   - `src/frontend/pages/Beheer.jsx` (~2.640 regels) — opsplitsen per tab/onderdeel
-   - `src/frontend/pages/PersonenBeheer.jsx` (~1.243 regels) — formulieren en import/export loskoppelen
-   - `src/backend/routes/persons.js` (~1.017 regels) — opsplitsen in deelrouters/services
+2. **Grote bestanden (opgesplitst):**
+   - `src/frontend/pages/Beheer.jsx` — opgesplitst in tabmodules onder `src/frontend/pages/beheer/` (`ClubBeheer.jsx`, `DienstenBeheer.jsx`, `TeamsBeheer.jsx`, `PlanningBeheer.jsx`, `MailBeheer.jsx`).
+   - `src/frontend/pages/PersonenBeheer.jsx` — opgesplitst in submodules onder `src/frontend/pages/personen/` (`constants.js`, `PersonFilters.jsx`, `PersonTable.jsx`, `PersonRowActions.jsx`, `PersonFormModal.jsx`, `PersonAbsencesEditor.jsx`, `PersonImport.jsx`).
+   - `src/backend/routes/persons.js` — opgesplitst in deelrouters onder `src/backend/routes/persons/` (`helpers.js`, `exportRoutes.js`, `importRoutes.js`, `accountRoutes.js`, `absenceRoutes.js`, `childrenRoutes.js`, `photoRoutes.js`, `crudRoutes.js`).

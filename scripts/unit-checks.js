@@ -263,6 +263,18 @@ import {
   teamEvents,
 } from '../src/backend/lib/calendarEvents.js';
 
+function readModuleSources(entryPath, dirPath) {
+  let out = fs.readFileSync(entryPath, 'utf8');
+  if (fs.existsSync(dirPath)) {
+    for (const f of fs.readdirSync(dirPath).sort()) {
+      if (f.endsWith('.js') || f.endsWith('.jsx')) {
+        out += '\n' + fs.readFileSync(path.join(dirPath, f), 'utf8');
+      }
+    }
+  }
+  return out;
+}
+
 let pass = 0;
 let fail = 0;
 
@@ -2961,9 +2973,9 @@ function pdfPlainTextFromBuf(buf) {
 }
 
 {
-  const beheerSrc = fs.readFileSync(
+  const beheerSrc = readModuleSources(
     path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/frontend/pages/Beheer.jsx'),
-    'utf8',
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/frontend/pages/beheer'),
   );
   assert(
     'Beheer legt uit dat planning-klaar-mail niet terug te trekken is',
@@ -3142,8 +3154,10 @@ assert(
   'Instellingen heeft testmail-knop voor admin',
   fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/frontend/pages/Instellingen.jsx'), 'utf8')
     .includes('data-testid="instellingen-testmail-send"') &&
-    fs
-      .readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/frontend/pages/PersonenBeheer.jsx'), 'utf8')
+    readModuleSources(
+      path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/frontend/pages/PersonenBeheer.jsx'),
+      path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/frontend/pages/personen'),
+    )
       .includes('invite-mail-failed'),
 );
 {
@@ -3220,9 +3234,9 @@ assert(
   );
   const reset = passwordResetEmailContent({ name: 'Bo', link: 'https://app/reset' });
   assert('wachtwoord-reset ook branded', reset.html.includes('Nieuw wachtwoord') && reset.html.includes('cid:vvl-logo'));
-  const beheerSrc = fs.readFileSync(
+  const beheerSrc = readModuleSources(
     path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/frontend/pages/Beheer.jsx'),
-    'utf8',
+    path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/frontend/pages/beheer'),
   );
   assert(
     'Beheer e-mailteksten hebben voorbeeld en testmail per sjabloon',
@@ -3409,9 +3423,9 @@ assert(
     /path="\/mijn-gegevens" element=\{<Protected><Ik/.test(appSrc) &&
       /path="\/kinderen" element=\{<Protected><Kinderen/.test(appSrc),
   );
-  const personsRouteSrc = fs.readFileSync(
+  const personsRouteSrc = readModuleSources(
     path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/backend/routes/persons.js'),
-    'utf8',
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/backend/routes/persons'),
   );
   assert(
     'kind via mijn gegevens krijgt geen team van de ouder',
@@ -3419,9 +3433,9 @@ assert(
       /teamId:\s*null/.test(personsRouteSrc) &&
       !/teamId:\s*guardian\.teamId/.test(personsRouteSrc),
   );
-  const personenSrc = fs.readFileSync(
+  const personenSrc = readModuleSources(
     path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/frontend/pages/PersonenBeheer.jsx'),
-    'utf8',
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/frontend/pages/personen'),
   );
   assert(
     'personen heeft actief-toggle zonder kind-koppeling in beheer',
@@ -3504,9 +3518,9 @@ assert(
     'diensten-lijst sorteert op datum en begintijd',
     planningUiSrc.includes('compareServicesByDateThenTime'),
   );
-  const beheerDienstenSrc = fs.readFileSync(
+  const beheerDienstenSrc = readModuleSources(
     path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/frontend/pages/Beheer.jsx'),
-    'utf8',
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/frontend/pages/beheer'),
   );
   assert(
     'beheer-diensten sorteert op datum en begintijd',
@@ -5293,9 +5307,9 @@ assert(
     'wijzigen of weghalen van een teamplek zet de vlag',
     servicesRouteSrc.split('teamDutiesManual: true').length >= 3,
   );
-  const beheerSrc = fs.readFileSync(
+  const beheerSrc = readModuleSources(
     path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/frontend/pages/Beheer.jsx'),
-    'utf8',
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/frontend/pages/beheer'),
   );
   const regelsSrc = fs.readFileSync(
     path.resolve(
