@@ -1,103 +1,51 @@
 # VVL Planning App
 
-Eenvoudige planning-app voor bardiensten en keukendiensten bij **V.V. Lekkerkerk**.
+Vrijwilligersplanning voor bar- en keukendiensten bij **V.V. Lekkerkerk** (`https://planning.vvlekkerkerk.nl`).
 
-Handleiding: [docs/WERKBESCHRIJVING.md](docs/WERKBESCHRIJVING.md) · FO-keuzes: [docs/FO-KEUZES.md](docs/FO-KEUZES.md) · Demo: [docs/DEMO.md](docs/DEMO.md) · Beveiliging: [docs/SECURITY.md](docs/SECURITY.md) · Mail-toelichting planning: [docs/MAIL-TOELICHTING-PLANNING.md](docs/MAIL-TOELICHTING-PLANNING.md)
+## Belangrijkste documentatie
+- **Overdracht & beheer (start hier):** [docs/OVERDRACHT.md](docs/OVERDRACHT.md)
+- **Beveiliging, AVG & OWASP:** [docs/SECURITY.md](docs/SECURITY.md)
+- **Gebruikershandleiding:** [docs/WERKBESCHRIJVING.md](docs/WERKBESCHRIJVING.md) · [docs/handleiding/README.md](docs/handleiding/README.md)
+- **Functionele keuzes:** [docs/FO-KEUZES.md](docs/FO-KEUZES.md)
+- **Demo & Render-notities:** [docs/DEMO.md](docs/DEMO.md) · [docs/RENDER-DEMO.md](docs/RENDER-DEMO.md)
 
-## Windows: PowerShell-fout bij `npm`?
+## Tech stack
+- **Backend:** Node.js (`>= 20`), Express 4, Prisma 6, SQLite
+- **Frontend:** React 19, Vite 6, Tailwind CSS 3
 
-Als je ziet: *running scripts is disabled*, gebruik één van deze opties:
-
-- Dubbelklik **`start-dev.cmd`** in Verkenner, of in cmd/PowerShell: `.\start-dev.cmd`
-- Of: `npm.cmd run dev` (met `.cmd` erachter)
-- Of (eenmalig, veilig voor je account):  
-  `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`
-
-## Mailserver (optioneel)
-
-In de app: **Beheer → E-mail**.
-
-1. Kies Gmail (of vul zelf SMTP-host in)
-2. Vul host, poort, gebruikersnaam, wachtwoord en afzender in
-3. Zet **E-mail versturen** aan → **Opslaan**
-4. Stuur een **testmail**
-
-Als dit aanstaat, gaan uitnodigingen automatisch per e-mail. Zo niet, blijft de deeplink beschikbaar om te kopiëren.
-
-## Accounts & uitnodigingen
-
-1. Log in als beheerder: `admin@vvl.local` / `admin123` (alleen lokaal)
-2. Demo-rollen: zie [docs/DEMO.md](docs/DEMO.md) (`npm run demo:users`)
-3. Ga naar **Beheer → Personen** om mensen uit te nodigen
-4. De persoon opent `/uitnodiging/...`, kiest een wachtwoord
-
-## Wat is er nieuw?
-
-- Inloggen met e-mail en wachtwoord; ruilen; teamdashboard; keuken; VR18+/inhaal
-- Planning: Excel, clubhuis-PDF, 6-weken-PDF, officieel vastzetten
-- Beheer: dienstregels, seizoen, AVG, personen-CSV
-
-## Database opnieuw (na update)
-
-Stop eerst de app (`Ctrl+C`). Daarna:
-
-```bash
-del src\backend\prisma\dev.db
-npm.cmd run setup
-npm.cmd run dev
-```
-
-## Starten (3 stappen)
+## Lokaal starten
 
 1. Installeer dependencies:
+   ```bash
+   npm ci
+   ```
+2. Maak een `.env` aan op basis van [`.env.example`](.env.example) en vul minimaal `DATABASE_URL`, `ADMIN_EMAIL` en een eigen `ADMIN_PASSWORD` in.
+3. Genereer de Prisma-client (en initialiseer alleen lokaal een lege ontwikkeldatabase):
+   ```bash
+   npm run db:generate
+   npm run db:push
+   ```
+   > **Let op:** gebruik `npm run db:push` uitsluitend voor een lokale ontwikkeldatabase, **nooit** op productie. Zie [docs/OVERDRACHT.md](docs/OVERDRACHT.md#4-database-migraties--harde-productieregels).
+4. Start backend en frontend:
+   ```bash
+   npm run dev
+   ```
+   - Frontend: `http://localhost:5173`
+   - Backend API: `http://localhost:3001`
+
+## Testen, lint & build
 
 ```bash
-npm install
+npx eslint .                   # ESLint
+node scripts/unit-checks.js    # Unit- en regressietests (ook: npm test)
+npm run build                  # Productiebuild naar dist/
 ```
 
-2. Database aanmaken:
+## Productie (Render)
 
-```bash
-npm run setup
-```
+Productie draait via `render.yaml` op Render Starter (regio Frankfurt, persistente schijf `/var/data`) met automatische deploy vanuit `master`.
+- Startscript: `npm run start:render` (`scripts/render-start.js`) — maakt automatisch een back-up vóór additieve SQL-migraties.
+- Health-check: `GET /api/health`
+- Uitgeschakelde modules op live (geven `404`): Agenda-koppeling, Toernooien en Scheidsrechters.
 
-3. App starten:
-
-```bash
-npm run dev
-```
-
-- Frontend: http://localhost:5173  
-- Backend API: http://localhost:3001  
-
-## Pagina's
-
-| Pagina | Functie |
-|--------|---------|
-| Dashboard | Tellingen + snelle links |
-| Personen | Naam, telefoon, rol |
-| Diensten | Bardienst / keukendienst, datum, tijd |
-| Inschrijvingen | Vrijwilliger koppelen aan dienst |
-| Planning | Overzicht, Excel, clubhuis-PDF en 6-weken-PDF |
-| Mijn team | Teamcoördinator: leden, verplichting, inschrijven |
-| Beheer → Club | Seizoen, AVG-opschonen, hostingnotitie |
-
-## Productie
-
-```bash
-npm run build
-set NODE_ENV=production
-npm start
-```
-
-De Express-server serveert dan ook de gebouwde frontend.
-
-Zet een sterke `ADMIN_PASSWORD` (niet `admin123`). Voor persistente SQLite op een volume: `DATA_DIR=/var/data`. Backup: `npm run db:backup`.
-
-Kopieer `.env.example` naar `.env`.
-
-## Render
-
-`render.yaml` zet de live service op het Starter-plan met een vaste schijf (`/var/data`) en zonder oefenaccounts. Het adminwachtwoord staat alleen in het Render-dashboard.
-
-Zie **[docs/RENDER-DEMO.md](docs/RENDER-DEMO.md)**. Keuzes: [docs/FO-KEUZES.md](docs/FO-KEUZES.md).
+Zie **[docs/OVERDRACHT.md](docs/OVERDRACHT.md)** voor het volledige beheer-, back-up-, herstel- en overdrachtsrunbook.
