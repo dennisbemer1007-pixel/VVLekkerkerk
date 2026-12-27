@@ -359,7 +359,7 @@ export async function repairJoOYouthDuplicates(prisma) {
         select: { id: true, teamDutyTeamIds: true },
       });
       for (const rule of dutyRules) {
-        let ids = [];
+        let ids;
         try {
           ids = JSON.parse(rule.teamDutyTeamIds || '[]');
         } catch {

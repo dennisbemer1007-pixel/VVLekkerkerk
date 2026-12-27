@@ -662,7 +662,7 @@ function StepPdf({ view, tournamentId, publicToken }) {
   );
 }
 
-function StepDag({ state, setState, view, publicToken }) {
+function StepDag({ setState, view, publicToken }) {
   const filters = useScheduleFilters();
   const setScore = (match, side, delta) => {
     setState((current) => {

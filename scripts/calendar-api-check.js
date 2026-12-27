@@ -2,11 +2,9 @@
  * API-check voor de agenda-koppeling, op een kopie van de database.
  * Uit = 404 op feed en accountroutes. Aan = ICS zonder andermans namen.
  */
-import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import express from 'express';
-import { resolveSqliteFilePath } from '../src/backend/lib/environmentReset.js';
+import { createTempTestDb } from './lib/tempTestDb.js';
 
 process.env.CALENDAR_RATE_MAX = '12';
 process.env.APP_URL = 'https://vvl-planning-demo.onrender.com';
@@ -23,31 +21,8 @@ function assert(name, cond) {
   }
 }
 
-function databaseFile() {
-  let url = process.env.DATABASE_URL || '';
-  if (!url && fs.existsSync(path.resolve('.env'))) {
-    const text = fs.readFileSync(path.resolve('.env'), 'utf8');
-    const match = text.match(/^DATABASE_URL\s*=\s*"?([^"\n]+)"?/m);
-    url = match ? match[1].trim().replace(/^["']|["']$/g, '') : '';
-  }
-  const fromEnv = url ? resolveSqliteFilePath(url) : null;
-  if (fromEnv && fs.existsSync(fromEnv)) return fromEnv;
-  const fallback = path.resolve('src/backend/prisma/dev.db');
-  if (fs.existsSync(fallback)) return fallback;
-  return null;
-}
-
-const source = databaseFile();
-if (!source) {
-  console.error('FAIL geen bron-database');
-  process.exit(1);
-}
-const dest = path.join(os.tmpdir(), `vvl-agenda-${process.pid}.db`);
-fs.copyFileSync(source, dest);
-for (const ext of ['-wal', '-shm']) {
-  if (fs.existsSync(source + ext)) fs.copyFileSync(source + ext, dest + ext);
-}
-process.env.DATABASE_URL = `file:${dest}`;
+const tempDb = createTempTestDb('agenda');
+process.env.DATABASE_URL = tempDb.databaseUrl;
 process.env.DATA_DIR = '';
 
 const { default: prisma } = await import('../src/backend/lib/prisma.js');
@@ -62,6 +37,17 @@ await applyLiveMigrations(prisma, path.resolve('.'));
 
 const stamp = Date.now();
 const password = 'agenda-test-2026';
+const now = new Date();
+const addDaysUtc = (days, hour = 12, minute = 0) =>
+  new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + days, hour, minute, 0, 0));
+const ymd = (d) =>
+  `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+const icsYmd = (d) => ymd(d).replace(/-/g, '');
+const matchDay = addDaysUtc(14, 14, 30);
+const serviceDay = addDaysUtc(14, 12, 0);
+const matchIcsDay = icsYmd(matchDay);
+const tournamentDay = ymd(addDaysUtc(21));
+const otherTournamentDay = ymd(addDaysUtc(22));
 
 async function main() {
   const hash = await hashPassword(password);
@@ -105,7 +91,7 @@ async function main() {
       body: body == null ? undefined : JSON.stringify(body),
     });
     const text = await res.text();
-    let json = {};
+    let json;
     try {
       json = text ? JSON.parse(text) : {};
     } catch {
@@ -148,7 +134,7 @@ async function main() {
     });
     const match = await prisma.match.create({
       data: {
-        date: new Date('2026-11-14T14:30:00.000Z'),
+        date: matchDay,
         time: '14:30',
         home: true,
         opponent: 'SV Capelle, JO11',
@@ -159,7 +145,7 @@ async function main() {
     const service = await prisma.service.create({
       data: {
         type: 'BAR',
-        date: new Date('2026-11-14T12:00:00.000Z'),
+        date: serviceDay,
         time: '09:00 - 13:00',
         location: 'Bar',
         required: 2,
@@ -183,7 +169,7 @@ async function main() {
     const tournament = await prisma.tournament.create({
       data: {
         name: 'Jeugdtoernooi',
-        date: '2026-11-21',
+        date: tournamentDay,
         publicToken: `agenda-${stamp}`,
         teams: {
           create: [
@@ -197,7 +183,7 @@ async function main() {
     const other = await prisma.tournament.create({
       data: {
         name: 'Niet voor ons',
-        date: '2026-11-22',
+        date: otherTournamentDay,
         publicToken: `agenda-ander-${stamp}`,
         teams: { create: [{ key: 'c', name: 'JO9-2 Andere', category: 'JO9' }] },
       },
@@ -264,9 +250,9 @@ async function main() {
       'persoonlijke feed is geldige ICS met wedstrijd, dienst, fluiten en toernooi',
       personal.status === 200 &&
         personalErrors.length === 0 &&
-        personalText.includes('DTSTART;TZID=Europe/Amsterdam:20261114T143000') &&
-        personalText.includes('DTSTART;TZID=Europe/Amsterdam:20261114T090000') &&
-        personalText.includes('DTEND;TZID=Europe/Amsterdam:20261114T130000') &&
+        personalText.includes(`DTSTART;TZID=Europe/Amsterdam:${matchIcsDay}T143000`) &&
+        personalText.includes(`DTSTART;TZID=Europe/Amsterdam:${matchIcsDay}T090000`) &&
+        personalText.includes(`DTEND;TZID=Europe/Amsterdam:${matchIcsDay}T130000`) &&
         personalText.includes('Bardienst – Kantine') &&
         personalText.includes('SV Capelle\\, JO11') &&
         personalText.includes('Scheidsrechter – JO11-1 tegen SV Capelle\\, JO11') &&
@@ -337,7 +323,7 @@ async function main() {
     await prisma.person.deleteMany({ where: { id: { in: ids.people } } }).catch(() => {});
     await prisma.team.deleteMany({ where: { id: { in: ids.teams } } }).catch(() => {});
     await prisma.$disconnect();
-    fs.rmSync(dest, { force: true });
+    tempDb.cleanup();
   }
 }
 

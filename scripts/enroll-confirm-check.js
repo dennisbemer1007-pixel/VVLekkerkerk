@@ -52,7 +52,11 @@ function assert(name, cond, extra = '') {
   }
 }
 
-const day = new Date('2026-11-22T12:00:00.000Z');
+const now = new Date();
+const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 14, 12, 0, 0, 0));
+const roundFrom = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() - 14, 0, 0, 0, 0));
+const roundTo = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() + 28, 23, 59, 59, 999));
+const roundPublished = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() - 21, 12, 0, 0, 0));
 
 async function main() {
   enrollmentFollowUp.confirm = async () => {
@@ -82,9 +86,9 @@ async function main() {
   await prisma.planningRound.create({
     data: {
       label: 'Najaar test',
-      fromDate: new Date('2026-10-19T00:00:00.000Z'),
-      toDate: new Date('2026-11-29T23:59:59.999Z'),
-      publishedAt: new Date('2026-10-18T12:00:00.000Z'),
+      fromDate: roundFrom,
+      toDate: roundTo,
+      publishedAt: roundPublished,
       active: true,
       status: 'PUBLISHED',
     },

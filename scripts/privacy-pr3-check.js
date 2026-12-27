@@ -92,7 +92,7 @@ async function req(urlPath, { method = 'GET', token = '', body } = {}) {
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   const buf = Buffer.from(await res.arrayBuffer());
-  let data = null;
+  let data;
   try {
     data = JSON.parse(buf.toString('utf8'));
   } catch {

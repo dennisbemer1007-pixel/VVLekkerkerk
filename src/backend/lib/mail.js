@@ -77,7 +77,7 @@ export function mailFromMustMatchUser(settings) {
 
 /** Verbindingstest in dezelfde huisstijl als de andere mails. */
 export function connectionTestMail() {
-  let link = '';
+  let link;
   try {
     link = resolvePublicAppUrl();
   } catch {

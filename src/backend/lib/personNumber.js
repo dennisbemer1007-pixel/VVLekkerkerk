@@ -45,7 +45,7 @@ export async function ensurePersonNumbers() {
 export async function syncPrimaryTeamMembership(personId, teamId, tx = prisma) {
   if (!personId) return;
   if (!teamId) return;
-  let season = '';
+  let season;
   try {
     const { getClubSettings } = await import('./season.js');
     const settings = await getClubSettings();

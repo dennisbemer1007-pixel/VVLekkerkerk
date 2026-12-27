@@ -1,5 +1,5 @@
 import prisma from './prisma.js';
-import { addWeeks, endOfDay, startOfDay } from './dates.js';
+import { addWeeks, startOfDay } from './dates.js';
 import { occupancyStatus } from './dates.js';
 import {
   executedCountForObligation,

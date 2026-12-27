@@ -1,5 +1,3 @@
-import fs from 'fs';
-
 const API = 'http://localhost:3001/api';
 
 async function req(path, { method = 'GET', token, body } = {}) {
@@ -24,8 +22,6 @@ function assert(name, cond, detail = '') {
   console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${detail ? ` — ${detail}` : ''}`);
   return cond;
 }
-
-const results = [];
 
 async function login(email, password) {
   const r = await req('/auth/login', { method: 'POST', body: { email, password } });

@@ -16,6 +16,7 @@ import {
   runEnvironmentReset,
 } from '../src/backend/lib/environmentReset.js';
 import { applyLiveMigrations } from '../src/backend/lib/liveDeploy.js';
+import { createTempTestDb } from './lib/tempTestDb.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let failed = 0;
@@ -335,7 +336,8 @@ async function main() {
   }
   assert('lege back-up telt als fout en blijft niet staan', emptyThrew);
 
-  const source = databaseFile();
+  const tempSource = databaseFile() ? null : createTempTestDb('opschonen-bron');
+  const source = tempSource ? tempSource.dbPath : databaseFile();
   assert('bron-database aanwezig', Boolean(source));
   if (!source) {
     console.log(`\n${failed} failed`);
@@ -559,6 +561,8 @@ async function main() {
     );
   } finally {
     await db.$disconnect();
+    fs.rmSync(tmp, { recursive: true, force: true });
+    if (tempSource) tempSource.cleanup();
   }
 
   console.log(failed ? `\n${failed} failed` : '\nomgeving-opschonen geslaagd');

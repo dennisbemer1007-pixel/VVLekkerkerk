@@ -23,9 +23,7 @@ import { runDutyReminders } from '../lib/reminders.js';
 import {
   isRoundPublishedForVolunteers,
   periodFromRound,
-  periodJson,
   previousPlanningPeriod,
-  resolvePlanningPeriod,
 } from '../lib/planningPeriod.js';
 import {
   activatePlanningRound,

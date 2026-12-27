@@ -18,7 +18,6 @@ const logo = path.join(root, 'src', 'frontend', 'public', 'logo.png');
 const BLACK = '#000000';
 const GRAY = '#333333';
 const MUTED = '#666666';
-const RULE = '#CCCCCC';
 
 const roles = [
   { id: 'vrijwilliger', title: 'Vrijwilliger', md: 'vrijwilliger.md' },

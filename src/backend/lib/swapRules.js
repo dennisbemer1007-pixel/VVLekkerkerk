@@ -19,7 +19,7 @@ export const SWAP_RULES_DECISION = {
   makeupFollowsPerson: true,
 };
 
-export function swapBlockers({ fromEnrollment, toEnrollment, fromPerson, toPerson, matches, now = new Date() }) {
+export function swapBlockers({ fromEnrollment, toEnrollment, fromPerson, toPerson, now = new Date() }) {
   const errors = [];
   if (!fromEnrollment || !toEnrollment) {
     errors.push('Beide diensten moeten bestaan.');

@@ -79,7 +79,7 @@ async function req(urlPath, { method = 'GET', token = '', body } = {}) {
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
-  let data = null;
+  let data;
   try {
     data = await res.json();
   } catch {
@@ -134,7 +134,6 @@ try {
   const adminTok = await createSession(admin.id);
   const barTok = await createSession(bar.id);
   const coTok = await createSession(teamCo.id);
-  const volATok = await createSession(volA.id);
 
   // SEC-01: Barcommissie -> Admin privilege-escalatie geblokkeerd op alle 4 routes
   const r1 = await req(`/api/persons/${bar.id}`, { method: 'PUT', token: barTok, body: { role: 'Admin' } });
@@ -261,7 +260,9 @@ try {
   for (const suffix of ['', '-wal', '-shm', '-journal']) {
     try {
       if (fs.existsSync(dbFile + suffix)) fs.unlinkSync(dbFile + suffix);
-    } catch {}
+    } catch {
+      /* ignore */
+    }
   }
 }
 
