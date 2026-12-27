@@ -49,6 +49,23 @@ export function isAdminRole(role) {
   return r === 'Barcommissie' || r === 'Admin';
 }
 
+/** Alleen een Admin mag de rol Admin toekennen. */
+export function canAssignRole(actorRole, targetRole) {
+  if (!isAdminRole(actorRole)) return false;
+  if (canonicalAccessRole(targetRole) === 'Admin') {
+    return canonicalAccessRole(actorRole) === 'Admin';
+  }
+  return true;
+}
+
+/** Alleen een Admin mag een bestaand Admin-account beheren (rol, deactivatie, wachtwoord). */
+export function canManageAdminTarget(actorRole, targetRole) {
+  if (canonicalAccessRole(targetRole) === 'Admin') {
+    return canonicalAccessRole(actorRole) === 'Admin';
+  }
+  return true;
+}
+
 export function accessForRole(role) {
   return ROLE_ACCESS[canonicalAccessRole(role)] ?? ROLE_ACCESS.Vrijwilliger;
 }
