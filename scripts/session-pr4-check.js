@@ -91,6 +91,7 @@ const {
 const { default: authRouter } = await import('../src/backend/routes/auth.js');
 const { default: personsRouter } = await import('../src/backend/routes/persons.js');
 const { importPersonRows } = await import('../src/backend/lib/personImport.js');
+const { createAuthenticatedPhotoHandler, ensureUploadDirs, PHOTOS_DIR } = await import('../src/backend/lib/uploads.js');
 
 function extractSetCookie(res) {
   if (typeof res.headers.getSetCookie === 'function') {
@@ -113,6 +114,7 @@ app.use(express.json());
 app.use('/api', csrfProtection);
 app.use('/api/auth', authRouter);
 app.use('/api/persons', personsRouter);
+app.get('/uploads/photos/:filename', createAuthenticatedPhotoHandler());
 
 const server = await new Promise((resolve) => {
   const s = app.listen(0, '127.0.0.1', () => resolve(s));
@@ -425,6 +427,25 @@ try {
   const legacyResetRes = await fetch(`${baseUrl}/api/auth/reset/${legacyResetRaw}`);
   assert('legacy plaintext inviteToken blijft werken (dual-read)', legacyInviteRes.status === 200);
   assert('legacy plaintext passwordResetToken blijft werken (dual-read)', legacyResetRes.status === 200);
+
+  // 12. Beveiligde pasfoto's werken met HttpOnly-cookie en weigeren anonieme verzoeken
+  ensureUploadDirs();
+  const testPhotoName = `pr4-cookie-test-${process.pid}-${Date.now()}.png`;
+  const testPhotoPath = path.join(PHOTOS_DIR, testPhotoName);
+  fs.writeFileSync(
+    testPhotoPath,
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x00]),
+  );
+  try {
+    const unauthPhotoRes = await fetch(`${baseUrl}/uploads/photos/${testPhotoName}`);
+    assert('GET /uploads/photos/:filename zonder sessie geeft 401', unauthPhotoRes.status === 401);
+    const cookiePhotoRes = await fetch(`${baseUrl}/uploads/photos/${testPhotoName}`, {
+      headers: { Cookie: adminCookie },
+    });
+    assert('GET /uploads/photos/:filename met HttpOnly-cookie geeft 200', cookiePhotoRes.status === 200);
+  } finally {
+    if (fs.existsSync(testPhotoPath)) fs.unlinkSync(testPhotoPath);
+  }
 } finally {
   server.close();
   await prisma.$disconnect();

@@ -5385,6 +5385,19 @@ assert(
   chantalNeverAgain.status === 0,
 );
 
+const securityPr1 = spawnSync(process.execPath, ['scripts/security-pr1-check.js'], {
+  cwd: unitRoot,
+  stdio: 'inherit',
+});
+assert('Security PR 1: rechten, accountbeveiliging & opschonen-guard', securityPr1.status === 0);
+
+const privacyPr3 = spawnSync(process.execPath, ['scripts/privacy-pr3-check.js'], {
+  cwd: unitRoot,
+  stdio: 'inherit',
+  env: { ...process.env, TZ: 'UTC' },
+});
+assert('AVG & privacy PR 3 (dataminimalisatie, foto-auth, cleanup, export, logs, audit)', privacyPr3.status === 0);
+
 const sessionPr4 = spawnSync(process.execPath, ['scripts/session-pr4-check.js'], {
   cwd: unitRoot,
   stdio: 'inherit',

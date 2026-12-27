@@ -12,41 +12,66 @@ export default function Privacy() {
 
         <article className="vvl-card space-y-3 text-sm text-gray-800">
           <p>
-            <strong>Verwerkingsverantwoordelijke:</strong> het bestuur van V.V. Lekkerkerk. De app
-            plant bar- en keukendiensten (gerechtvaardigd belang / uitvoering van de
-            vrijwilligersafspraak).
+            <strong>Verwerkingsverantwoordelijke &amp; privacy-aanspreekpunt:</strong> het bestuur
+            van V.V. Lekkerkerk. De app plant bar- en keukendiensten op basis van het gerechtvaardigd
+            belang van de vereniging en de uitvoering van de vrijwilligersafspraak. Voor vragen over
+            privacy of het uitoefenen van jouw AVG-rechten kun je contact opnemen met de
+            barcommissie of het secretariaat/bestuur van V.V. Lekkerkerk (via de contactgegevens op{' '}
+            <a
+              href="https://www.vvlekkerkerk.nl"
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
+              vvlekkerkerk.nl
+            </a>
+            ).
           </p>
           <p>
             <strong>Welke gegevens:</strong> naam, persoonsnummer, optioneel e-mail en telefoon,
-            foto, team, rol, verplichting, beschikbaarheid (beheer), inschrijvingen, ruilverzoeken, no-shows en
-            auditlogs. Inloggen gaat via e-mail en wachtwoord (sessietoken in je browser, geen
-            trackingcookies).
+            pasfoto (alleen zichtbaar voor ingelogde gebruikers), team, rol, verplichting,
+            vrijstelling, afwezigheden (beheer), inschrijvingen, ruilverzoeken, meldingen,
+            no-shows en auditlogs. Inloggen gaat via e-mail en wachtwoord (sessietoken in je
+            browser, geen trackingcookies).
           </p>
           <p>
-            <strong>Bewaartermijnen:</strong> auditlogs 24 maanden. Contact, foto en inlog van
-            gedeactiveerde accounts 24 maanden, daarna wissen. Roosterhistorie (wie stond wanneer)
-            blijft, zodat verplichting en inhaal kloppen.
+            <strong>Jeugdleden en ouder/verzorger-koppeling:</strong> jeugdleden zonder eigen
+            e-mailadres kunnen aan een ouder of verzorger worden gekoppeld. De ouder/verzorger
+            beheert en ziet de diensten namens het kind vanuit het eigen account, zodat minderjarigen
+            geen eigen inlog of e-mailadres nodig hebben.
           </p>
           <p>
-            <strong>Wie ziet wat:</strong> de clubbrede personenlijst is voor barcommissie en
-            admin. Barcommissie ziet e-mail en telefoon voluit. Admin ziet die gegevens
-            afgeschermd (bijv. d***@live.com, 06 **** 15). “Laatst ingelogd” is alleen voor
-            admin. Teamcoördinatoren zien namen van hun teams. Vrijwilligers zien namen op het
-            rooster, niet iemands e-mail of telefoon.
+            <strong>Bewaartermijnen:</strong> auditlogs worden automatisch na 24 maanden verwijderd.
+            Contactgegevens, pasfoto, afwezigheden, meldingen, agendakoppeling en inloggegevens van
+            gedeactiveerde accounts worden automatisch na 24 maanden gewist. Roosterhistorie (wie
+            stond wanneer) blijft bewaard zodat verplichting en inhaal kloppen.
           </p>
           <p>
-            <strong>Jouw rechten:</strong> inzage en kopie via Inschrijven → Gegevens downloaden
-            (Excel). Rectificatie via de barcommissie. Wissen van contact: barcommissie deactiveert
-            het account en kan contact meteen wissen; namen in oude roosters blijven. Bezwaar of
-            klacht: bestuur V.V. Lekkerkerk of de Autoriteit Persoonsgegevens.
+            <strong>Wie ziet wat:</strong> de clubbrede personenlijst is alleen voor barcommissie en
+            admin. Barcommissie ziet e-mail en telefoon voluit; admin ziet die gegevens afgeschermd
+            (bijv. d***@live.com, 06 **** 15). “Laatst ingelogd” is alleen voor admin.
+            Teamcoördinatoren zien namen van hun teams. Vrijwilligers zien namen op het rooster, niet
+            iemands e-mail, telefoon of no-show-overzicht.
           </p>
           <p>
-            Geen verkoop van gegevens. Geen push of WhatsApp. E-mail alleen als de club SMTP
-            aansluit (uitnodiging, herinnering 1 dag van tevoren, wachtwoordreset).
+            <strong>Subverwerkers, EU-verwerking &amp; verwerkersovereenkomst:</strong> productie
+            draait bij hostingprovider Render in de EU-regio Frankfurt (Duitsland) op een persistente
+            schijf — nooit op een gratis demo-omgeving die data wist bij slaapstand. E-mail wordt
+            uitsluitend verstuurd via de door V.V. Lekkerkerk ingestelde SMTP-mailprovider (alleen
+            als e-mail aanstaat: uitnodiging, bevestiging, herinnering 2 dagen vooraf en
+            wachtwoordreset). Er is geen verkoop van gegevens en geen push of WhatsApp. Voor hosting
+            en mail gelden de verwerkersvoorwaarden (DPA) van de leverancier; bij beheer of
+            overdracht aan een externe partij wordt een verwerkersovereenkomst (art. 28 AVG) met
+            V.V. Lekkerkerk vastgelegd.
           </p>
           <p>
-            Hosting: productie op een persistente server (Render Starter of gelijkwaardig), niet
-            op een gratis demo die data wist bij slaapstand.
+            <strong>Jouw rechten (art. 15–20 AVG):</strong> inzage en overdraagbaarheid via
+            Inschrijven → Gegevens downloaden (Excel of JSON, inclusief inschrijvingen, afwezigheden,
+            meldingen en gekoppelde kinderen). Rectificatie via de barcommissie. Wissen of
+            anonimiseren (art. 17 AVG): de barcommissie deactiveert het account en kan contactgegevens
+            en pasfoto direct wissen en desgewenst je naam in historische roosters anonimiseren.
+            Bezwaar of klacht: via het bestuur van V.V. Lekkerkerk of de Autoriteit
+            Persoonsgegevens.
           </p>
         </article>
 

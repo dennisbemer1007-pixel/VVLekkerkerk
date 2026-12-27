@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { Router } from 'express';
 import prisma from '../lib/prisma.js';
-import { publicPerson, requireAuth, requireRole, hashPassword, hashToken, createInviteToken, inviteExpiry, inviteLink } from '../lib/auth.js';
+import { publicPerson, requireAuth, requireRole, hashPassword, hashToken, createInviteToken, inviteExpiry, inviteLink, passwordValidationError } from '../lib/auth.js';
 import { PHOTOS_DIR, photoUpload, publicPhotoPath, assertImageMagic } from '../lib/uploads.js';
 import {
   normalizeObligation,
@@ -10,7 +10,7 @@ import {
   parseUnavailableWeekdays,
   parsePreferredSlots,
 } from '../lib/obligation.js';
-import { isAdminRole, ADMIN_ROLES, canonicalAccessRole } from '../lib/roles.js';
+import { isAdminRole, ADMIN_ROLES, canonicalAccessRole, canAssignRole, canManageAdminTarget } from '../lib/roles.js';
 import { contactUpdateFromBody, looksMaskedEmail, looksMaskedPhone } from '../lib/contactMask.js';
 import { normalizeRole, resolvePublicAppUrl } from '../lib/appUrl.js';
 import { canManagePersonAsTeamCoordinator, teamIdsForActor } from '../lib/authz.js';
@@ -19,7 +19,7 @@ import { writeAudit } from '../lib/audit.js';
 import { parsePersonCsv, PERSON_IMPORT_EXAMPLE, validatePersonRows, normalizeImportedTeamName, personRowsFromObjects } from '../lib/csvPersons.js';
 import { isNamelessRosterPerson, normalizePersonName } from '../lib/personMatch.js';
 import { trySendInviteEmail } from '../lib/mail.js';
-import { exportPersonData, wipePersonContact, personExportSheets } from '../lib/privacy.js';
+import { deletePhotoFile, exportPersonData, wipePersonContact, personExportSheets } from '../lib/privacy.js';
 import { workbookToXlsx } from '../lib/xlsxWrite.js';
 import { personTemplateSheets, personExportRowsSheets } from '../lib/personsXlsx.js';
 import { getClubSettings } from '../lib/season.js';
@@ -99,7 +99,7 @@ router.get(
         visible = visible.filter(
           (p) =>
             String(p.name || '').toLowerCase().includes(q) ||
-            String(p.email || '').toLowerCase().includes(q),
+            (isAdmin && String(p.email || '').toLowerCase().includes(q)),
         );
       }
       if (req.query.from || req.query.to) {
@@ -335,7 +335,7 @@ router.get(
         action: 'person.export.xlsx',
         entity: 'Person',
         entityId: req.person.id,
-        detail: `${visible.length} personen geëxporteerd`,
+        detail: `${visible.length} ${includeInactive ? 'alle' : 'actieve'} personen geëxporteerd`,
       });
       res.setHeader(
         'Content-Type',
@@ -604,6 +604,10 @@ router.post(
           return res.status(400).json({ error: '"Hoort bij"-persoon niet gevonden' });
         }
       }
+      const chosenRole = normalizeRole(role, 'Vrijwilliger');
+      if (!canAssignRole(req.person.role, chosenRole)) {
+        return res.status(403).json({ error: 'Alleen een Admin mag de rol Admin toekennen' });
+      }
       const personNumber = await nextPersonNumber();
       const person = await prisma.person.create({
         data: {
@@ -611,7 +615,7 @@ router.post(
           personNumber,
           email: cleanEmail,
           phone: phone?.trim() || null,
-          role: normalizeRole(role, 'Vrijwilliger'),
+          role: chosenRole,
           teamId: teamId ? Number(teamId) : null,
           exempted: Boolean(exempted),
           exemptedUntil: Boolean(exempted) && req.body.exemptedUntil ? new Date(req.body.exemptedUntil) : null,
@@ -757,6 +761,15 @@ router.put(
 
       const existing = await prisma.person.findUnique({ where: { id } });
       if (!existing) return res.status(404).json({ error: 'Persoon niet gevonden' });
+      const nextRole = role !== undefined ? normalizeRole(role, 'Vrijwilliger') : undefined;
+      if (nextRole !== undefined && !canAssignRole(req.person.role, nextRole)) {
+        return res.status(403).json({ error: 'Alleen een Admin mag de rol Admin toekennen' });
+      }
+      if (!canManageAdminTarget(req.person.role, existing.role)) {
+        if ((nextRole !== undefined && canonicalAccessRole(nextRole) !== 'Admin') || active === false) {
+          return res.status(403).json({ error: 'Alleen een Admin mag een Admin-account wijzigen of deactiveren' });
+        }
+      }
       const contactPatch = contactUpdateFromBody({ email, phone }, existing);
 
       let cleanGuardianId;
@@ -850,14 +863,20 @@ router.delete(
           error: 'Deze persoon is teamcoördinator van een team. Wijzig dat eerst.',
         });
       }
-      await prisma.session.deleteMany({ where: { personId: id } });
+      deletePhotoFile(existing.photoUrl);
+      await Promise.all([
+        prisma.session.deleteMany({ where: { personId: id } }),
+        prisma.personAbsence.deleteMany({ where: { personId: id } }),
+        prisma.notification.deleteMany({ where: { personId: id } }),
+        prisma.calendarFeed.deleteMany({ where: { personId: id } }),
+      ]);
       await prisma.person.delete({ where: { id } });
       await writeAudit({
         actorId: req.person.id,
         action: 'person.delete',
         entity: 'Person',
         entityId: id,
-        detail: existing.name,
+        detail: `Persoon #${id} verwijderd`,
       });
       res.json({ ok: true });
     } catch (err) {
@@ -870,13 +889,16 @@ router.post(
   '/:id/erase-contact',
   requireRole(...ADMIN_ROLES)(async (req, res, next) => {
     try {
-      const result = await wipePersonContact(req.params.id);
+      const anonymize = Boolean(req.body?.anonymize);
+      const result = await wipePersonContact(req.params.id, { anonymize });
       await writeAudit({
         actorId: req.person.id,
         action: 'person.erase-contact',
         entity: 'Person',
         entityId: result.id,
-        detail: 'contact gewist (AVG)',
+        detail: anonymize
+          ? `Persoon #${result.id}: contact gewist en geanonimiseerd (AVG)`
+          : `Persoon #${result.id}: contact gewist (AVG)`,
       });
       res.json(result);
     } catch (err) {
@@ -972,12 +994,16 @@ router.put(
   requireRole(...ADMIN_ROLES)(async (req, res, next) => {
     try {
       const { password } = req.body;
-      if (!password || String(password).length < 8) {
-        return res.status(400).json({ error: 'Wachtwoord moet minstens 8 tekens zijn' });
+      const pwErr = passwordValidationError(password);
+      if (pwErr) {
+        return res.status(400).json({ error: pwErr });
       }
       const id = Number(req.params.id);
       const existing = await prisma.person.findUnique({ where: { id } });
       if (!existing) return res.status(404).json({ error: 'Persoon niet gevonden' });
+      if (!canManageAdminTarget(req.person.role, existing.role)) {
+        return res.status(403).json({ error: 'Alleen een Admin mag het wachtwoord van een Admin wijzigen' });
+      }
 
       const person = await prisma.person.update({
         where: { id },
@@ -998,6 +1024,14 @@ router.put(
           personId: id,
           ...(keepThisSession ? { id: { not: req.sessionId } } : {}),
         },
+      });
+
+      await writeAudit({
+        actorId: req.person.id,
+        action: 'person.password.set',
+        entity: 'Person',
+        entityId: id,
+        detail: keepThisSession ? 'eigen wachtwoord' : 'wachtwoord door beheer ingesteld',
       });
 
       res.json({
