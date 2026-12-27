@@ -15,6 +15,7 @@ import {
   applyNamedMigrationsOnce,
   backupDirFor,
   backupSqlite,
+  pruneOldBackups,
   inspectMail,
   resolveLiveDbFile,
   writeDeployStatus,
@@ -131,6 +132,22 @@ if (dbFile && fs.existsSync(dbFile)) {
   if (!fs.existsSync(backup.path)) {
     console.error('[render-start] Backupbestand ontbreekt na schrijven.');
     process.exit(1);
+  }
+  try {
+    const prune = pruneOldBackups(backupDirFor(dbFile));
+    console.log(
+      '[render-start] Backup-retentie: %s bewaard, %s verwijderd (max %s stuks / %s dagen, min %s)',
+      prune.kept,
+      prune.deleted,
+      prune.keepCount,
+      prune.maxAgeDays,
+      prune.minKeep,
+    );
+    if (prune.errors.length > 0) {
+      console.warn('[render-start] Backup-retentie waarschuwingen:', JSON.stringify(prune.errors));
+    }
+  } catch (err) {
+    console.warn('[render-start] Backup-retentie overgeslagen:', err.message);
   }
 } else {
   console.warn('[render-start] Geen bestaand SQLite-bestand — backup overgeslagen');

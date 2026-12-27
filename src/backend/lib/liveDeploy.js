@@ -119,6 +119,122 @@ export async function backupSqlite(prisma, dbFile, destDir) {
   };
 }
 
+export const BACKUP_FILE_PATTERN = /^vvl-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d{3}Z)?\.db$/;
+export const DEFAULT_BACKUP_KEEP_COUNT = 14;
+export const DEFAULT_BACKUP_MAX_AGE_DAYS = 30;
+export const DEFAULT_BACKUP_MIN_KEEP = 3;
+
+function parsePositiveInt(value, fallback) {
+  if (value === undefined || value === null || value === '') return fallback;
+  const parsed = Number.parseInt(String(value), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+/**
+ * AVG-06: Beperk bewaartermijn van SQLite-backups.
+ * - Raakt uitsluitend bestanden die matchen met BACKUP_FILE_PATTERN (nooit andere bestanden of mappen).
+ * - Bewaart maximaal `keepCount` (standaard 14) meest recente backups.
+ * - Verwijdert backups ouder dan `maxAgeDays` (standaard 30) dagen.
+ * - Bewaart ALTIJD minstens `minKeep` (standaard 3) meest recente backups zodat er nooit 0 backups overblijven.
+ * - Faalt nooit hard op I/O-fouten; rapporteert fouten in `errors`.
+ */
+export function pruneOldBackups(backupDir, options = {}) {
+  const keepCount = parsePositiveInt(
+    options.keepCount ?? process.env.BACKUP_KEEP_COUNT,
+    DEFAULT_BACKUP_KEEP_COUNT,
+  );
+  const maxAgeDays = parsePositiveInt(
+    options.maxAgeDays ?? process.env.BACKUP_MAX_AGE_DAYS,
+    DEFAULT_BACKUP_MAX_AGE_DAYS,
+  );
+  const minKeep = Math.max(
+    1,
+    parsePositiveInt(options.minKeep, DEFAULT_BACKUP_MIN_KEEP),
+  );
+  const nowMs = typeof options.nowMs === 'number' && Number.isFinite(options.nowMs)
+    ? options.nowMs
+    : Date.now();
+  const maxAgeMs = maxAgeDays * 24 * 60 * 60 * 1000;
+
+  const result = {
+    keepCount,
+    maxAgeDays,
+    minKeep,
+    kept: 0,
+    deleted: 0,
+    deletedFiles: [],
+    errors: [],
+  };
+
+  if (!backupDir || !fs.existsSync(backupDir)) {
+    return result;
+  }
+
+  let dirEntries;
+  try {
+    dirEntries = fs.readdirSync(backupDir, { withFileTypes: true });
+  } catch (err) {
+    result.errors.push({ file: backupDir, message: err.message });
+    return result;
+  }
+
+  const backups = [];
+  for (const entry of dirEntries) {
+    if (!entry.isFile()) continue;
+    if (!BACKUP_FILE_PATTERN.test(entry.name)) continue;
+    const fullPath = path.join(backupDir, entry.name);
+    try {
+      const stat = fs.statSync(fullPath);
+      backups.push({ name: entry.name, path: fullPath, mtimeMs: stat.mtimeMs });
+    } catch (err) {
+      result.errors.push({ file: entry.name, message: err.message });
+    }
+  }
+
+  // Nieuwste eerst (op mtimeMs, bij gelijke mtime op bestandsnaam aflopend)
+  backups.sort((a, b) => {
+    if (b.mtimeMs !== a.mtimeMs) return b.mtimeMs - a.mtimeMs;
+    return b.name.localeCompare(a.name);
+  });
+
+  const effectiveKeepCount = Math.max(minKeep, keepCount);
+
+  for (let i = 0; i < backups.length; i += 1) {
+    const item = backups[i];
+    const withinFloor = i < minKeep;
+    const exceedsCount = i >= effectiveKeepCount;
+    const tooOld = nowMs - item.mtimeMs > maxAgeMs;
+
+    if (withinFloor || (!exceedsCount && !tooOld)) {
+      result.kept += 1;
+      continue;
+    }
+
+    try {
+      fs.unlinkSync(item.path);
+      // Eventuele -wal/-shm sidecar-bestanden uit de kopie-fallback ook opruimen
+      for (const ext of ['-wal', '-shm']) {
+        const sidecar = item.path + ext;
+        if (fs.existsSync(sidecar)) {
+          try {
+            fs.unlinkSync(sidecar);
+          } catch (sideErr) {
+            result.errors.push({ file: item.name + ext, message: sideErr.message });
+          }
+        }
+      }
+      result.deleted += 1;
+      result.deletedFiles.push(item.name);
+    } catch (err) {
+      result.kept += 1;
+      result.errors.push({ file: item.name, message: err.message });
+    }
+  }
+
+  return result;
+}
+
+
 export async function applySqlFile(prisma, filePath) {
   const sql = fs.readFileSync(filePath, 'utf8');
   const statements = splitSqlStatements(sql);

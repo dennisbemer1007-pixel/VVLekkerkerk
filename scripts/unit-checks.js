@@ -5406,5 +5406,18 @@ const sessionPr4 = spawnSync(process.execPath, ['scripts/session-pr4-check.js'],
 });
 assert('PR4 sessie- en tokenhardening (hashing, HttpOnly cookie, dual-read, CSRF)', sessionPr4.status === 0);
 
+const backupRetention = spawnSync(
+  process.execPath,
+  ['scripts/backup-retention-check.js'],
+  {
+    cwd: unitRoot,
+    stdio: 'inherit',
+  },
+);
+assert(
+  'AVG-06 backup-retentie: aantallimiet, leeftijdslimiet, ondergrens en veiligheid',
+  backupRetention.status === 0,
+);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
