@@ -1,15 +1,20 @@
 import { Router } from 'express';
 import prisma from '../lib/prisma.js';
 import {
+  clearSessionCookie,
   createInviteToken,
   createSession,
+  findPersonByInviteToken,
+  findPersonByResetToken,
   hashPassword,
+  hashToken,
   inviteExpiry,
   inviteLink,
   publicPerson,
   requireAuth,
   requireRole,
   passwordMatches,
+  setSessionCookie,
 } from '../lib/auth.js';
 import { accessForRole, ADMIN_ROLES, canonicalAccessRole, isAdminRole } from '../lib/roles.js';
 import { normalizeObligation } from '../lib/obligation.js';
@@ -38,6 +43,10 @@ function safeAppUrl() {
 router.get(
   '/me',
   requireAuth(async (req, res) => {
+    // Naadloze migratie: bestaande localStorage/Bearer-gebruikers krijgen direct de HttpOnly-cookie.
+    if (req.authSource === 'bearer' && req.rawSessionToken) {
+      setSessionCookie(req, res, req.rawSessionToken);
+    }
     res.json(publicPerson(req.person, { includeContact: true }));
   }),
 );
@@ -66,12 +75,10 @@ router.put(
           passwordResetExpiresAt: null,
         },
       });
-      const header = req.headers.authorization || '';
-      const currentToken = header.startsWith('Bearer ') ? header.slice(7) : null;
       await prisma.session.deleteMany({
         where: {
           personId: person.id,
-          ...(currentToken ? { token: { not: currentToken } } : {}),
+          ...(req.sessionId ? { id: { not: req.sessionId } } : {}),
         },
       });
       res.json({ message: 'Wachtwoord gewijzigd' });
@@ -108,6 +115,7 @@ router.post('/login', async (req, res, next) => {
     }
 
     const token = await createSession(person.id);
+    setSessionCookie(req, res, token);
     res.json({ token, person: publicPerson(person, { includeContact: true }) });
   } catch (err) {
     next(err);
@@ -134,7 +142,7 @@ router.post('/forgot-password', async (req, res, next) => {
         await prisma.person.update({
           where: { id: person.id },
           data: {
-            passwordResetToken: token,
+            passwordResetToken: hashToken(token),
             passwordResetExpiresAt: resetExpiry(),
           },
         });
@@ -156,9 +164,7 @@ router.post('/forgot-password', async (req, res, next) => {
 
 router.get('/reset/:token', async (req, res, next) => {
   try {
-    const person = await prisma.person.findUnique({
-      where: { passwordResetToken: req.params.token },
-    });
+    const person = await findPersonByResetToken(req.params.token);
     if (!person?.active || !person.passwordHash) {
       return res.status(404).json({ error: 'Deze link is ongeldig' });
     }
@@ -178,9 +184,7 @@ router.post('/reset/:token', async (req, res, next) => {
       return res.status(400).json({ error: 'Kies een wachtwoord van minstens 8 tekens' });
     }
 
-    const person = await prisma.person.findUnique({
-      where: { passwordResetToken: req.params.token },
-    });
+    const person = await findPersonByResetToken(req.params.token);
     if (!person?.active) {
       return res.status(404).json({ error: 'Deze link is ongeldig' });
     }
@@ -199,6 +203,7 @@ router.post('/reset/:token', async (req, res, next) => {
     });
 
     await prisma.session.deleteMany({ where: { personId: person.id } });
+    clearSessionCookie(req, res);
 
     res.json({ ok: true, message: 'Wachtwoord gewijzigd. Je kunt nu inloggen.' });
   } catch (err) {
@@ -211,11 +216,10 @@ router.post(
   '/logout',
   requireAuth(async (req, res, next) => {
     try {
-      const header = req.headers.authorization || '';
-      const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-      if (token) {
-        await prisma.session.deleteMany({ where: { token } });
+      if (req.sessionId) {
+        await prisma.session.deleteMany({ where: { id: req.sessionId } });
       }
+      clearSessionCookie(req, res);
       res.status(204).end();
     } catch (err) {
       next(err);
@@ -226,9 +230,7 @@ router.post(
 /** Uitnodiging ophalen (publiek, via deeplink) */
 router.get('/invite/:token', async (req, res, next) => {
   try {
-    const person = await prisma.person.findUnique({
-      where: { inviteToken: req.params.token },
-    });
+    const person = await findPersonByInviteToken(req.params.token);
 
     if (!person || !person.active) {
       return res.status(404).json({ error: 'Deze uitnodiging is ongeldig' });
@@ -260,9 +262,7 @@ router.post('/invite/:token/accept', async (req, res, next) => {
       return res.status(400).json({ error: 'Kies een wachtwoord van minstens 8 tekens' });
     }
 
-    const person = await prisma.person.findUnique({
-      where: { inviteToken: req.params.token },
-    });
+    const person = await findPersonByInviteToken(req.params.token);
 
     if (!person || !person.active) {
       return res.status(404).json({ error: 'Deze uitnodiging is ongeldig' });
@@ -287,6 +287,7 @@ router.post('/invite/:token/accept', async (req, res, next) => {
     });
 
     const token = await createSession(updated.id);
+    setSessionCookie(req, res, token);
     res.status(201).json({
       token,
       person: publicPerson(updated, { includeContact: true }),
@@ -359,7 +360,7 @@ router.post(
             guardianId: chosenGuardianId,
             exempted: Boolean(exempted),
             exemptedUntil: Boolean(exempted) && exemptedUntil ? new Date(exemptedUntil) : null,
-            inviteToken: token,
+            inviteToken: hashToken(token),
             inviteExpiresAt: expiresAt,
             active: true,
           },
@@ -377,7 +378,7 @@ router.post(
             guardianId: chosenGuardianId,
             exempted: Boolean(exempted),
             exemptedUntil: Boolean(exempted) && exemptedUntil ? new Date(exemptedUntil) : null,
-            inviteToken: token,
+            inviteToken: hashToken(token),
             inviteExpiresAt: expiresAt,
           },
         });
@@ -437,7 +438,7 @@ router.post(
       const token = createInviteToken();
       const updated = await prisma.person.update({
         where: { id: person.id },
-        data: { inviteToken: token, inviteExpiresAt: inviteExpiry() },
+        data: { inviteToken: hashToken(token), inviteExpiresAt: inviteExpiry() },
       });
 
       const link = inviteLink(token, safeAppUrl());

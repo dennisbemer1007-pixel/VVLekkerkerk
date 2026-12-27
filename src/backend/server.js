@@ -30,6 +30,7 @@ import swapsRouter from './routes/swaps.js';
 import notificationsRouter from './routes/notifications.js';
 import refereesRouter from './routes/referees.js';
 import calendarRouter from './routes/calendar.js';
+import { csrfProtection } from './lib/auth.js';
 
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -93,6 +94,7 @@ app.use('/api', (_req, res, next) => {
   res.setHeader('Pragma', 'no-cache');
   next();
 });
+app.use('/api', csrfProtection);
 
 // Foto's: onvoorspelbare bestandsnamen; geen directory listing en geen back-ups
 app.use('/uploads', (req, res, next) => {

@@ -3637,8 +3637,8 @@ assert(
   const asCoordinator = publicPerson(pending, { viewerRole: 'Coördinator' });
   const asOwn = publicPerson(pending, { includeContact: true, viewerRole: 'Admin' });
   assert(
-    'uitnodigingstoken alleen voor barcommissie/admin',
-    asCommittee.inviteToken === 'tok-xyz' &&
+    'uitnodigingstoken nooit in API-respons, alleen invitePending zichtbaar',
+    asCommittee.inviteToken == null &&
       asCommittee.invitePending === true &&
       asVolunteer.inviteToken == null &&
       publicPersonBrief(pending).inviteToken == null,
@@ -5384,6 +5384,12 @@ assert(
   'Chantal never-again: planning+sync+herstart dekt alle vaste punten',
   chantalNeverAgain.status === 0,
 );
+
+const sessionPr4 = spawnSync(process.execPath, ['scripts/session-pr4-check.js'], {
+  cwd: unitRoot,
+  stdio: 'inherit',
+});
+assert('PR4 sessie- en tokenhardening (hashing, HttpOnly cookie, dual-read, CSRF)', sessionPr4.status === 0);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

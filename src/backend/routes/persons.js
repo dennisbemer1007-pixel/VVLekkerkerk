@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { Router } from 'express';
 import prisma from '../lib/prisma.js';
-import { publicPerson, requireAuth, requireRole, hashPassword, createInviteToken, inviteExpiry, inviteLink } from '../lib/auth.js';
+import { publicPerson, requireAuth, requireRole, hashPassword, hashToken, createInviteToken, inviteExpiry, inviteLink } from '../lib/auth.js';
 import { PHOTOS_DIR, photoUpload, publicPhotoPath, assertImageMagic } from '../lib/uploads.js';
 import {
   normalizeObligation,
@@ -560,7 +560,7 @@ router.post(
         const token = createInviteToken();
         await prisma.person.update({
           where: { id: person.id },
-          data: { inviteToken: token, inviteExpiresAt: inviteExpiry() },
+          data: { inviteToken: hashToken(token), inviteExpiresAt: inviteExpiry() },
         });
         const link = inviteLink(token, appUrl);
         const mail = await trySendInviteEmail({ email: person.email, name: person.name, link });
@@ -992,13 +992,11 @@ router.put(
         include: { team: true },
       });
 
-      const header = req.headers.authorization || '';
-      const currentToken = header.startsWith('Bearer ') ? header.slice(7) : null;
-      const keepThisSession = req.person.id === id && Boolean(currentToken);
+      const keepThisSession = req.person.id === id && Boolean(req.sessionId);
       await prisma.session.deleteMany({
         where: {
           personId: id,
-          ...(keepThisSession ? { token: { not: currentToken } } : {}),
+          ...(keepThisSession ? { id: { not: req.sessionId } } : {}),
         },
       });
 
