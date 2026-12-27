@@ -5385,5 +5385,11 @@ assert(
   chantalNeverAgain.status === 0,
 );
 
+const securityPr1 = spawnSync(process.execPath, ['scripts/security-pr1-check.js'], {
+  cwd: unitRoot,
+  stdio: 'inherit',
+});
+assert('Security PR 1: rechten, accountbeveiliging & opschonen-guard', securityPr1.status === 0);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
