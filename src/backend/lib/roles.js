@@ -127,10 +127,8 @@ export function publicPerson(person, options = {}) {
   if (includeContact) {
     result.email = maskContact && person.email ? maskEmail(person.email) : person.email ?? null;
     result.phone = maskContact && person.phone ? maskPhone(person.phone) : person.phone ?? null;
-    // Barcommissie/admin mogen de uitnodigingslink altijd zien zolang het account open staat.
-    if (person.inviteToken && !person.passwordHash) {
-      result.inviteToken = person.inviteToken;
-    }
+    // Uitnodigingstokens worden gehasht opgeslagen en nooit in API-lijsten blootgesteld;
+    // invitePending geeft aan of er een openstaande uitnodiging is.
   }
 
   return result;

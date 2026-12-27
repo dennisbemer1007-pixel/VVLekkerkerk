@@ -31,6 +31,7 @@ import swapsRouter from './routes/swaps.js';
 import notificationsRouter from './routes/notifications.js';
 import refereesRouter from './routes/referees.js';
 import calendarRouter from './routes/calendar.js';
+import { csrfProtection } from './lib/auth.js';
 
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -94,6 +95,7 @@ app.use('/api', (_req, res, next) => {
   res.setHeader('Pragma', 'no-cache');
   next();
 });
+app.use('/api', csrfProtection);
 
 // SEC-04: Pasfoto's alleen voor ingelogde gebruikers, geen publieke /uploads static mount
 app.get('/uploads/photos/:filename', createAuthenticatedPhotoHandler());

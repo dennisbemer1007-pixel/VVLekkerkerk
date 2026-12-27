@@ -25,17 +25,15 @@ export default function Avatar({ person, size = 'md', className = '' }) {
       setBlobUrl('');
       return undefined;
     }
-    const token = getToken();
-    if (!token) {
-      setBlobUrl('');
-      return undefined;
-    }
     const controller = new AbortController();
     let objectUrl = '';
     let active = true;
+    const legacyToken = getToken();
+    const headers = legacyToken ? { Authorization: `Bearer ${legacyToken}` } : undefined;
 
     fetch(photoUrl, {
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'include',
+      headers,
       signal: controller.signal,
     })
       .then((res) => (res.ok ? res.blob() : null))

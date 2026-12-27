@@ -1,5 +1,5 @@
 import prisma from './prisma.js';
-import { createInviteToken, inviteExpiry, inviteLink } from './auth.js';
+import { createInviteToken, hashToken, inviteExpiry, inviteLink } from './auth.js';
 import { nextPersonNumber, syncPrimaryTeamMembership } from './personNumber.js';
 import { trySendInviteEmail } from './mail.js';
 import { getClubSettings } from './season.js';
@@ -53,7 +53,7 @@ export async function importPersonRows({ rows, sendInvites, actorId, appUrl = ''
         ...data,
         email: row.email,
         personNumber,
-        inviteToken,
+        inviteToken: inviteToken ? hashToken(inviteToken) : null,
         inviteExpiresAt: inviteToken ? inviteExpiry() : null,
         exempted: Boolean(row.exempted),
       },
