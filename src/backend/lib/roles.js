@@ -49,6 +49,23 @@ export function isAdminRole(role) {
   return r === 'Barcommissie' || r === 'Admin';
 }
 
+/** Alleen een Admin mag de rol Admin toekennen. */
+export function canAssignRole(actorRole, targetRole) {
+  if (!isAdminRole(actorRole)) return false;
+  if (canonicalAccessRole(targetRole) === 'Admin') {
+    return canonicalAccessRole(actorRole) === 'Admin';
+  }
+  return true;
+}
+
+/** Alleen een Admin mag een bestaand Admin-account beheren (rol, deactivatie, wachtwoord). */
+export function canManageAdminTarget(actorRole, targetRole) {
+  if (canonicalAccessRole(targetRole) === 'Admin') {
+    return canonicalAccessRole(actorRole) === 'Admin';
+  }
+  return true;
+}
+
 export function accessForRole(role) {
   return ROLE_ACCESS[canonicalAccessRole(role)] ?? ROLE_ACCESS.Vrijwilliger;
 }
@@ -110,10 +127,8 @@ export function publicPerson(person, options = {}) {
   if (includeContact) {
     result.email = maskContact && person.email ? maskEmail(person.email) : person.email ?? null;
     result.phone = maskContact && person.phone ? maskPhone(person.phone) : person.phone ?? null;
-    // Barcommissie/admin mogen de uitnodigingslink altijd zien zolang het account open staat.
-    if (person.inviteToken && !person.passwordHash) {
-      result.inviteToken = person.inviteToken;
-    }
+    // Uitnodigingstokens worden gehasht opgeslagen en nooit in API-lijsten blootgesteld;
+    // invitePending geeft aan of er een openstaande uitnodiging is.
   }
 
   return result;

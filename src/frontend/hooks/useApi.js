@@ -3,19 +3,39 @@ const TOKEN_KEY = 'vvl-auth-token';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * Alleen voor naadloze migratie van bestaande localStorage-sessies naar de HttpOnly-cookie.
+ * Nieuwe logins schrijven nooit meer een token naar localStorage.
+ */
 export function getToken() {
-  return localStorage.getItem(TOKEN_KEY);
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
 }
 
-export function setToken(token) {
+export function clearLegacyToken() {
   try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(TOKEN_KEY);
   } catch {
-    throw new Error(
-      'Kon sessie niet opslaan (localStorage geblokkeerd). Gebruik een normaal browservenster, geen privémodus.',
-    );
+    /* ignore */
   }
+}
+
+export function setToken() {
+  // Sessietokens worden voortaan via HttpOnly-cookie beheerd; ruim alleen eventuele legacy-opslag op.
+  clearLegacyToken();
+}
+
+function authHeaders(extra = {}) {
+  const headers = {
+    'X-Requested-With': 'fetch',
+    ...extra,
+  };
+  const legacyToken = getToken();
+  if (legacyToken) headers.Authorization = `Bearer ${legacyToken}`;
+  return headers;
 }
 
 const AUTH_NOTICE_KEY = 'vvl-auth-notice';
@@ -69,17 +89,17 @@ function gatewayMessage(status, body) {
 }
 
 async function json(path, options = {}, attempt = 0) {
-  const headers = {
+  const { silentAuth = false, ...fetchOptions } = options;
+  const headers = authHeaders({
     'Content-Type': 'application/json',
-    ...options.headers,
-  };
-  const token = getToken();
-  if (token) headers.Authorization = `Bearer ${token}`;
+    ...fetchOptions.headers,
+  });
 
   let res;
   try {
     res = await fetch(`${API_BASE}${path}`, {
-      ...options,
+      ...fetchOptions,
+      credentials: 'include',
       headers,
     });
   } catch {
@@ -101,7 +121,7 @@ async function json(path, options = {}, attempt = 0) {
     if (res.status === 502 || res.status === 503) {
       throw new Error(gatewayMessage(res.status, body));
     }
-    if (res.status === 401 && !isAnonymousAuthPath(path)) {
+    if (res.status === 401 && !silentAuth && !isAnonymousAuthPath(path)) {
       markSessionExpired();
     }
     const err = new Error(body.error ?? `Fout (${res.status})`);
@@ -134,7 +154,7 @@ export const api = {
   login: (email, password) =>
     json('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   logout: () => json('/auth/logout', { method: 'POST' }),
-  me: () => json('/auth/me'),
+  me: () => json('/auth/me', { silentAuth: true }),
   getInvite: (token) => json(`/auth/invite/${token}`),
   acceptInvite: (token, data) =>
     json(`/auth/invite/${token}/accept`, { method: 'POST', body: JSON.stringify(data) }),
@@ -185,12 +205,10 @@ export const api = {
   uploadPersonPhoto: async (id, file) => {
     const form = new FormData();
     form.append('photo', file);
-    const headers = {};
-    const token = getToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
     const res = await fetch(`${API_BASE}/persons/${id}/photo`, {
       method: 'POST',
-      headers,
+      credentials: 'include',
+      headers: authHeaders(),
       body: form,
     });
     if (!res.ok) {
@@ -210,10 +228,10 @@ export const api = {
   updateMatch: (id, data) => json(`/matches/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteMatch: (id) => json(`/matches/${id}`, { method: 'DELETE' }),
   downloadMatchTemplateXlsx: async () => {
-    const headers = {};
-    const token = getToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
-    const res = await fetch(`${API_BASE}/matches/template.xlsx`, { headers });
+    const res = await fetch(`${API_BASE}/matches/template.xlsx`, {
+      credentials: 'include',
+      headers: authHeaders(),
+    });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       throw new Error(body.error ?? `Download mislukt (${res.status})`);
@@ -273,10 +291,10 @@ export const api = {
   setPersonPassword: (id, password) =>
     json(`/persons/${id}/password`, { method: 'PUT', body: JSON.stringify({ password }) }),
   downloadPlanningPdf: async (params = {}) => {
-    const headers = {};
-    const token = getToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
-    const res = await fetch(`${API_BASE}/pdf/planning${qs(params)}`, { headers });
+    const res = await fetch(`${API_BASE}/pdf/planning${qs(params)}`, {
+      credentials: 'include',
+      headers: authHeaders(),
+    });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       throw new Error(body.error ?? `PDF mislukt (${res.status})`);
@@ -355,10 +373,10 @@ export const api = {
   importPersonsXlsx: (data) =>
     json('/persons/import.xlsx', { method: 'POST', body: JSON.stringify(data) }),
   downloadPersonCsvExample: async () => {
-    const headers = {};
-    const token = getToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
-    const res = await fetch(`${API_BASE}/persons/import-example`, { headers });
+    const res = await fetch(`${API_BASE}/persons/import-example`, {
+      credentials: 'include',
+      headers: authHeaders(),
+    });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       throw new Error(body.error ?? `Download mislukt (${res.status})`);
@@ -367,10 +385,10 @@ export const api = {
   },
   exportMyData: () => json('/persons/me/export'),
   downloadMyDataExcel: async () => {
-    const headers = {};
-    const token = getToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
-    const res = await fetch(`${API_BASE}/persons/me/export.xlsx`, { headers });
+    const res = await fetch(`${API_BASE}/persons/me/export.xlsx`, {
+      credentials: 'include',
+      headers: authHeaders(),
+    });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       throw new Error(body.error ?? `Export mislukt (${res.status})`);
@@ -382,10 +400,10 @@ export const api = {
   bulkInvitePersons: (personIds) =>
     json('/persons/bulk-invite', { method: 'POST', body: JSON.stringify({ personIds }) }),
   downloadPersonTemplateXlsx: async () => {
-    const headers = {};
-    const token = getToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
-    const res = await fetch(`${API_BASE}/persons/template.xlsx`, { headers });
+    const res = await fetch(`${API_BASE}/persons/template.xlsx`, {
+      credentials: 'include',
+      headers: authHeaders(),
+    });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       throw new Error(body.error ?? `Download mislukt (${res.status})`);
@@ -393,10 +411,10 @@ export const api = {
     return res.blob();
   },
   downloadPersonsExportXlsx: async (params = {}) => {
-    const headers = {};
-    const token = getToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
-    const res = await fetch(`${API_BASE}/persons/export.xlsx${qs(params)}`, { headers });
+    const res = await fetch(`${API_BASE}/persons/export.xlsx${qs(params)}`, {
+      credentials: 'include',
+      headers: authHeaders(),
+    });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       throw new Error(body.error ?? `Export mislukt (${res.status})`);
@@ -435,10 +453,10 @@ export const api = {
   acceptRefereeSwap: (id) => json(`/referees/swaps/${id}/accept`, { method: 'POST', body: '{}' }),
   rejectRefereeSwap: (id) => json(`/referees/swaps/${id}/reject`, { method: 'POST', body: '{}' }),
   downloadPlanningExcel: async (params = {}) => {
-    const headers = {};
-    const token = getToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
-    const res = await fetch(`${API_BASE}/planning/export.xlsx${qs(params)}`, { headers });
+    const res = await fetch(`${API_BASE}/planning/export.xlsx${qs(params)}`, {
+      credentials: 'include',
+      headers: authHeaders(),
+    });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       throw new Error(body.error ?? `Excel mislukt (${res.status})`);

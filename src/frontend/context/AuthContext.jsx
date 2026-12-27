@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, getToken, setToken } from '../hooks/useApi.js';
+import { api, clearLegacyToken } from '../hooks/useApi.js';
 import { canonicalRole } from '../navConfig.js';
 
 const AuthContext = createContext(null);
@@ -19,18 +19,14 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
-    const token = getToken();
-    if (!token) {
-      setUser(null);
-      setLoading(false);
-      return null;
-    }
     try {
       const me = await api.me();
+      // /api/auth/me zet voor legacy-sessies direct de HttpOnly-cookie; ruim oud localStorage-token op.
+      clearLegacyToken();
       setUser(me);
       return me;
     } catch {
-      setToken(null);
+      clearLegacyToken();
       setUser(null);
       return null;
     } finally {
@@ -52,7 +48,7 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password) => {
     const res = await api.login(email.trim(), password);
-    setToken(res.token);
+    clearLegacyToken();
     const person = {
       ...res.person,
       access: res.person.access ?? { can: [], description: '' },
@@ -67,13 +63,13 @@ export function AuthProvider({ children }) {
     } catch {
       /* ignore */
     }
-    setToken(null);
+    clearLegacyToken();
     setUser(null);
   };
 
   const acceptInvite = async (token, data) => {
     const res = await api.acceptInvite(token, data);
-    setToken(res.token);
+    clearLegacyToken();
     setUser(res.person);
     return res.person;
   };
