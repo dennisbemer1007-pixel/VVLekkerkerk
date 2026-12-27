@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import prisma from './prisma.js';
+import { maskEmail } from './contactMask.js';
 import { canonicalAccessRole } from './roles.js';
 import { sealSecret, unsealSecret } from './secrets.js';
 import { resolvePublicAppUrl } from './appUrl.js';
@@ -76,7 +77,7 @@ export function mailFromMustMatchUser(settings) {
 
 /** Verbindingstest in dezelfde huisstijl als de andere mails. */
 export function connectionTestMail() {
-  let link = '';
+  let link;
   try {
     link = resolvePublicAppUrl();
   } catch {
@@ -222,7 +223,7 @@ export async function sendMail({ to, subject, text, html, ignoreEnabled = false 
   const settings = await getMailSettingsForTransport();
   const configured = isSmtpConfigured(settings);
   if (!ignoreEnabled && !settings.enabled) {
-    console.info('[Mail] overgeslagen (E-mail versturen uit):', subject, to);
+    console.info('[Mail] overgeslagen (E-mail versturen uit):', subject, maskEmail(to));
     return { sent: false, reason: 'Mailserver staat uit of is niet volledig ingesteld' };
   }
   if (!configured || (!ignoreEnabled && !isMailReady(settings))) {
@@ -479,11 +480,11 @@ async function sendBulk(people, buildContent) {
       if (result?.sent) {
         sent += 1;
       } else {
-        console.error('[Mail] Bulk niet verstuurd voor', person.email, result?.reason || 'onbekend');
+        console.error('[Mail] Bulk niet verstuurd voor persoon #' + person.id, maskEmail(person.email), result?.reason || 'onbekend');
         failed += 1;
       }
     } catch (err) {
-      console.error('[Mail] Bulk mislukt voor', person.email, err.message);
+      console.error('[Mail] Bulk mislukt voor persoon #' + person.id, maskEmail(person.email), err.message);
       failed += 1;
     }
   }

@@ -3,11 +3,9 @@
  * Schakelaar uit = 404. Rollen: alleen admin zet aan, barcommissie zet categorieën,
  * een vrijwilliger niet. Daarna één plan en een tweede plek via Ik fluit.
  */
-import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import express from 'express';
-import { resolveSqliteFilePath } from '../src/backend/lib/environmentReset.js';
+import { createTempTestDb } from './lib/tempTestDb.js';
 
 let failed = 0;
 
@@ -20,33 +18,8 @@ function assert(name, cond) {
   }
 }
 
-function databaseFile() {
-  let url = process.env.DATABASE_URL || '';
-  if (!url && fs.existsSync(path.resolve('.env'))) {
-    const text = fs.readFileSync(path.resolve('.env'), 'utf8');
-    const match = text.match(/^DATABASE_URL\s*=\s*"?([^"\n]+)"?/m);
-    url = match ? match[1].trim().replace(/^["']|["']$/g, '') : '';
-  }
-  const fromEnv = url ? resolveSqliteFilePath(url) : null;
-  if (fromEnv && fs.existsSync(fromEnv)) return fromEnv;
-  const fallback = path.resolve('src/backend/prisma/dev.db');
-  if (fs.existsSync(fallback)) return fallback;
-  const nested = path.resolve('src/backend/prisma/src/backend/prisma/dev.db');
-  if (fs.existsSync(nested)) return nested;
-  return null;
-}
-
-const source = databaseFile();
-if (!source) {
-  console.error('FAIL geen bron-database');
-  process.exit(1);
-}
-const dest = path.join(os.tmpdir(), `vvl-scheids-${process.pid}.db`);
-fs.copyFileSync(source, dest);
-for (const ext of ['-wal', '-shm']) {
-  if (fs.existsSync(source + ext)) fs.copyFileSync(source + ext, dest + ext);
-}
-process.env.DATABASE_URL = `file:${dest}`;
+const tempDb = createTempTestDb('scheids');
+process.env.DATABASE_URL = tempDb.databaseUrl;
 process.env.DATA_DIR = '';
 
 const { default: prisma } = await import('../src/backend/lib/prisma.js');
@@ -106,7 +79,11 @@ async function main() {
   }
 
   try {
-    await prisma.clubSettings.update({ where: { id: 1 }, data: { refereesEnabled: false } });
+    await prisma.clubSettings.upsert({
+      where: { id: 1 },
+      create: { id: 1, refereesEnabled: false },
+      update: { refereesEnabled: false },
+    });
     const admin = await makePerson('Admin', 'admin');
     const bar = await makePerson('Barcommissie', 'bar');
     const volunteer = await makePerson('Vrijwilliger', 'vrij', '["pupillen"]');
@@ -243,9 +220,7 @@ async function main() {
     if (ids.people.length) await prisma.person.deleteMany({ where: { id: { in: ids.people } } });
     if (ids.teams.length) await prisma.team.deleteMany({ where: { id: { in: ids.teams } } });
     await prisma.$disconnect();
-    for (const ext of ['', '-wal', '-shm']) {
-      if (fs.existsSync(dest + ext)) fs.unlinkSync(dest + ext);
-    }
+    tempDb.cleanup();
   }
 }
 

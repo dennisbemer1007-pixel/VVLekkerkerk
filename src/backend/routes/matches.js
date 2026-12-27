@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import prisma from '../lib/prisma.js';
 import { requireRole, getPersonFromRequest } from '../lib/auth.js';
-import { ADMIN_ROLES } from '../lib/roles.js';
+import { ADMIN_ROLES, isAdminRole } from '../lib/roles.js';
 import { objectsToMatchRows, parseCsv, validateMatchRows } from '../lib/csvMatches.js';
-import { parseMatchDateInput } from '../lib/authz.js';
+import { parseMatchDateInput, canManagePersonAsTeamCoordinator } from '../lib/authz.js';
 import { combineDateAndTime } from '../lib/time.js';
 import { xlsxToObjects } from '../lib/xlsxWorkbook.js';
 import { trySyncPlanningFromMatches } from '../lib/proposePlanning.js';
@@ -40,10 +40,18 @@ router.get(
       const q = queryText(req.query);
       let teamIdsForPerson = null;
       if (req.query.personId) {
+        const targetId = Number(req.query.personId);
         const who = await prisma.person.findUnique({
-          where: { id: Number(req.query.personId) },
+          where: { id: targetId },
           include: { teamMemberships: { where: { active: true } } },
         });
+        if (!isAdminRole(person.role) && targetId !== person.id) {
+          const isOwnChild = who?.guardianId === person.id;
+          const isOwnTeamMember = who ? await canManagePersonAsTeamCoordinator(person, who) : false;
+          if (!isOwnChild && !isOwnTeamMember) {
+            return res.status(403).json({ error: 'Geen toegang tot wedstrijden van deze persoon' });
+          }
+        }
         teamIdsForPerson = new Set(
           [who?.teamId, ...(who?.teamMemberships || []).map((m) => m.teamId)].filter(Boolean),
         );

@@ -181,8 +181,8 @@ export function previewMailTemplate({
 } = {}) {
   const resolved = resolveMailTemplates(templatesRaw);
   const custom = customMailTemplates(templatesRaw);
-  let templateKey = key || '';
-  let template = null;
+  let templateKey;
+  let template;
 
   if (templateId) {
     const found = custom.find((item) => item.id === String(templateId));

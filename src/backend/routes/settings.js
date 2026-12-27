@@ -66,6 +66,13 @@ router.put(
   requireRole(...ADMIN)(async (req, res, next) => {
     try {
       const saved = await saveMailSettings(req.body);
+      await writeAudit({
+        actorId: req.person.id,
+        action: 'mail.settings.update',
+        entity: 'MailSettings',
+        entityId: 1,
+        detail: saved.enabled ? 'mailserver aan' : 'mailserver uit',
+      });
       res.json({
         ...publicMailSettings(saved),
         message: 'Mailserver-instellingen opgeslagen',
@@ -79,7 +86,7 @@ router.put(
 /** Test: verbinding controleren + optioneel testmail sturen */
 router.post(
   '/mail/test',
-  requireRole(...ADMIN)(async (req, res, next) => {
+  requireRole(...ADMIN)(async (req, res, _next) => {
     let settings;
     try {
       settings = await getMailSettings();
@@ -180,7 +187,7 @@ router.post(
  */
 router.post(
   '/mail/test-template',
-  requireRole(...ADMIN)(async (req, res, next) => {
+  requireRole(...ADMIN)(async (req, res, _next) => {
     let settings;
     try {
       settings = await getMailSettings();
@@ -487,6 +494,11 @@ router.post(
   '/opschonen',
   requireRole('Admin')(async (req, res, next) => {
     try {
+      if (process.env.NODE_ENV === 'production' && process.env.ALLOW_ENV_RESET !== 'true') {
+        return res.status(403).json({
+          error: 'Omgeving opschonen staat in productie uit (zet ALLOW_ENV_RESET=true om dit tijdelijk toe te staan).',
+        });
+      }
       const result = await runEnvironmentReset(prisma, {
         actorId: req.person.id,
         confirm: req.body?.confirm,

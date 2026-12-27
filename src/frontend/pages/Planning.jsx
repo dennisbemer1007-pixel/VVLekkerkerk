@@ -11,9 +11,9 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../hooks/useApi.js';
 import { voorWieChoices } from '../utils/voorWie.js';
 import { householdIdsStillOpen } from '../../backend/lib/enrollmentAccess.js';
-import { serviceTileStatus, tileGroups } from '../utils/tiles.js';
+import { serviceTileStatus } from '../utils/tiles.js';
 import { compareServicesByDateThenTime } from '../utils/formatDate.js';
-import { enrollmentNameWithTeam } from '../utils/teamLines.js';
+import { enrollmentNameWithTeam, occupancyFraction } from '../utils/teamLines.js';
 
 function serviceStatus(s) {
   return serviceTileStatus(s);
@@ -22,7 +22,7 @@ function serviceStatus(s) {
 export default function Planning({ variant = 'rooster' }) {
   const { personId, can, user } = useAuth();
   const [searchParams] = useSearchParams();
-  const [filter, setFilter] = useState('');
+  const [filter] = useState('');
   const [services, setServices] = useState([]);
   const [period, setPeriod] = useState(null);
   const [error, setError] = useState('');
@@ -209,8 +209,6 @@ export default function Planning({ variant = 'rooster' }) {
     }
   };
 
-  const groups = useMemo(() => tileGroups(services), [services]);
-
   const shown = useMemo(() => {
     return services
       .filter((s) => {
@@ -226,17 +224,6 @@ export default function Planning({ variant = 'rooster' }) {
     })
       .sort(compareServicesByDateThenTime);
   }, [services, statusFilter, onlyNoShow, variant, mineOnly, personId]);
-
-  const counts = {
-    full: groups.full.length,
-    almost: groups.almost.length,
-    open: groups.open.length,
-  };
-
-  const toggleTile = (key) => {
-    cleared.current = false;
-    setStatusFilter((current) => (current === key ? '' : key));
-  };
 
   useEffect(() => {
     // Zonder filter blijft het rooster leeg, ook op de telefoon (daar verbergt een
@@ -475,36 +462,6 @@ export default function Planning({ variant = 'rooster' }) {
         }}
       />
     </div>
-  );
-}
-
-const TILES = [
-  { key: 'full', label: 'Vol', border: 'border-l-emerald-500' },
-  { key: 'almost', label: 'Nog 1 nodig', border: 'border-l-amber-500' },
-  { key: 'open', label: 'Open', border: 'border-l-red-500' },
-];
-
-function WeekTiles({ counts, active, onToggle }) {
-  return (
-    <section className="space-y-2" data-testid="deze-week" aria-label="Overzicht deze week">
-      <div className="grid grid-cols-3 gap-2">
-        {TILES.map((tile) => (
-          <button
-            key={tile.key}
-            type="button"
-            data-testid={`tegel-${tile.key}`}
-            aria-pressed={active === tile.key}
-            onClick={() => onToggle(tile.key)}
-            className={`flex min-h-11 items-center justify-between gap-1 rounded-sm border border-vvl-border border-l-4 bg-white px-2 text-left ${tile.border} ${
-              active === tile.key ? 'ring-2 ring-black' : ''
-            }`}
-          >
-            <span className="text-[11px] font-bold uppercase leading-tight">{tile.label}</span>
-            <span className="text-lg font-black leading-none">{counts[tile.key]}</span>
-          </button>
-        ))}
-      </div>
-    </section>
   );
 }
 

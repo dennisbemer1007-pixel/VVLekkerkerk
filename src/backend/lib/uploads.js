@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import multer from 'multer';
 import { resolveDataDir } from './dataDir.js';
+import { requireAuth } from './auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = resolveDataDir();
@@ -77,4 +78,46 @@ export function assertImageMagic(filePath) {
     err.status = 400;
     throw err;
   }
+}
+
+const SAFE_PHOTO_FILENAME = /^[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$/i;
+
+/** Alleen veilige afbeeldingsnamen zonder pad-scheidingstekens of traversal. */
+export function isSafePhotoFilename(filename) {
+  const value = String(filename || '');
+  if (!value || value !== path.basename(value)) return false;
+  if (value.includes('..') || value.includes('/') || value.includes('\\') || value.includes('\0')) {
+    return false;
+  }
+  return SAFE_PHOTO_FILENAME.test(value);
+}
+
+/** Los een pasfoto veilig op binnen PHOTOS_DIR; geeft null terug bij ongeldig pad. */
+export function resolvePhotoPath(filename) {
+  if (!isSafePhotoFilename(filename)) return null;
+  const baseDir = path.resolve(PHOTOS_DIR);
+  const resolved = path.resolve(baseDir, filename);
+  if (!resolved.startsWith(`${baseDir}${path.sep}`)) return null;
+  return resolved;
+}
+
+/**
+ * SEC-04: Pasfoto's alleen serveren aan ingelogde gebruikers, zonder publieke cache
+ * en met strikte path-traversal-beveiliging.
+ */
+export function createAuthenticatedPhotoHandler() {
+  return requireAuth(async (req, res) => {
+    const filePath = resolvePhotoPath(req.params.filename);
+    if (!filePath) return res.status(404).end();
+    try {
+      const stat = fs.statSync(filePath);
+      if (!stat.isFile()) return res.status(404).end();
+    } catch {
+      return res.status(404).end();
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.sendFile(filePath);
+  });
 }

@@ -49,7 +49,7 @@ export function publicLogoUrl(baseUrl) {
 }
 
 export function exampleMailVars(overrides = {}) {
-  let link = '';
+  let link;
   try {
     link = resolvePublicAppUrl();
   } catch {

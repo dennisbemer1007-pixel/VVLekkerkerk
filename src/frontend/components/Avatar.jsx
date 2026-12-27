@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react';
+import { getToken } from '../hooks/useApi.js';
+
 export default function Avatar({ person, size = 'md', className = '' }) {
   const sizes = {
     sm: 'h-8 w-8 text-xs',
@@ -13,10 +16,49 @@ export default function Avatar({ person, size = 'md', className = '' }) {
     .map((p) => p[0]?.toUpperCase())
     .join('');
 
-  if (person?.photoUrl) {
+  const photoUrl = person?.photoUrl || '';
+  const needsAuthFetch = photoUrl.startsWith('/uploads/photos/');
+  const [blobUrl, setBlobUrl] = useState('');
+
+  useEffect(() => {
+    if (!needsAuthFetch) {
+      setBlobUrl('');
+      return undefined;
+    }
+    const controller = new AbortController();
+    let objectUrl = '';
+    let active = true;
+    const legacyToken = getToken();
+    const headers = legacyToken ? { Authorization: `Bearer ${legacyToken}` } : undefined;
+
+    fetch(photoUrl, {
+      credentials: 'include',
+      headers,
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.blob() : null))
+      .then((blob) => {
+        if (!active || !blob) return;
+        objectUrl = URL.createObjectURL(blob);
+        setBlobUrl(objectUrl);
+      })
+      .catch(() => {
+        if (active) setBlobUrl('');
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [photoUrl, needsAuthFetch]);
+
+  const resolvedSrc = needsAuthFetch ? blobUrl : photoUrl;
+
+  if (resolvedSrc) {
     return (
       <img
-        src={person.photoUrl}
+        src={resolvedSrc}
         alt={name}
         className={`${box} shrink-0 rounded-full object-cover border-2 border-vvl-border bg-vvl-secondary ${className}`}
       />

@@ -4,7 +4,7 @@ import { requireAuth, requireRole } from '../lib/auth.js';
 import { ADMIN_ROLES, isAdminRole, publicPerson, publicPersonBrief } from '../lib/roles.js';
 import { parseTeamDutySlots } from '../lib/teamFunctions.js';
 import { teamIdsForActor } from '../lib/authz.js';
-import { addWeeks, endOfDay, startOfDay } from '../lib/dates.js';
+import { addWeeks, startOfDay } from '../lib/dates.js';
 import { executedCountForObligation, remainingObligation, personalEnrollmentCount, vr18PeriodCounts } from '../lib/obligation.js';
 import { mapService, serviceInclude } from '../lib/serviceHelpers.js';
 import { getClubSettings, seasonRangeFromLabel } from '../lib/season.js';

@@ -2,16 +2,22 @@
  * API-check voor toernooien: schakelaar uit = 404, rollen, live zonder login.
  * Ruimt testdata op en zet de schakelaar terug.
  */
-import express from 'express';
-import authRouter from '../src/backend/routes/auth.js';
-import settingsRouter from '../src/backend/routes/settings.js';
-import tournamentsRouter from '../src/backend/routes/tournaments.js';
-import { hashPassword } from '../src/backend/lib/auth.js';
-import prisma from '../src/backend/lib/prisma.js';
-import { getClubSettings } from '../src/backend/lib/season.js';
-import { applyLiveMigrations } from '../src/backend/lib/liveDeploy.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import express from 'express';
+import { createTempTestDb } from './lib/tempTestDb.js';
+
+const tempDb = createTempTestDb('toernooi');
+process.env.DATABASE_URL = tempDb.databaseUrl;
+process.env.DATA_DIR = '';
+
+const { default: authRouter } = await import('../src/backend/routes/auth.js');
+const { default: settingsRouter } = await import('../src/backend/routes/settings.js');
+const { default: tournamentsRouter } = await import('../src/backend/routes/tournaments.js');
+const { hashPassword } = await import('../src/backend/lib/auth.js');
+const { default: prisma } = await import('../src/backend/lib/prisma.js');
+const { getClubSettings } = await import('../src/backend/lib/season.js');
+const { applyLiveMigrations } = await import('../src/backend/lib/liveDeploy.js');
 
 let failed = 0;
 
@@ -191,6 +197,7 @@ async function main() {
     }
     await new Promise((resolve) => server.close(resolve));
     await prisma.$disconnect();
+    tempDb.cleanup();
   }
 
   if (failed) {
@@ -203,5 +210,6 @@ async function main() {
 main().catch(async (err) => {
   console.error(err);
   await prisma.$disconnect().catch(() => {});
+  tempDb.cleanup();
   process.exit(1);
 });

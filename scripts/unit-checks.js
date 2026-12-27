@@ -1014,9 +1014,11 @@ assert(
 assert('season Sep 2026 is 2026-2027', seasonLabelForDate(new Date('2026-09-13T12:00:00')) === '2026-2027');
 assert('season Jul 2026 is 2025-2026', seasonLabelForDate(new Date('2026-07-31T12:00:00')) === '2025-2026');
 const season2026 = seasonRangeFromLabel('2026-2027', 8);
+const localIsoDate = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 assert(
   'seizoensgrenzen 2026-2027',
-  toIsoDate(season2026.from) === '2026-08-01' && toIsoDate(season2026.to) === '2027-07-31',
+  localIsoDate(season2026.from) === '2026-08-01' && localIsoDate(season2026.to) === '2027-07-31',
 );
 assert('next season after 2026-2027', nextSeasonLabel('2026-2027') === '2027-2028');
 
@@ -2431,7 +2433,7 @@ assert(
 
 const volunteerBounds = resolvePlanningPeriod({ from: '2026-09-19', to: '2026-10-13' });
 const upcomingWindow = clampServiceDateFilter(
-  { gte: new Date('2026-09-22T00:00:00') },
+  { gte: new Date('2026-09-22T00:00:00Z') },
   volunteerBounds,
 );
 assert(
@@ -2439,7 +2441,7 @@ assert(
   toIsoDate(upcomingWindow.gte) === '2026-09-22' && toIsoDate(upcomingWindow.lte) === '2026-10-18',
 );
 const farQuery = clampServiceDateFilter(
-  { gte: new Date('2026-09-22T00:00:00'), lte: new Date('2026-12-31T23:59:59') },
+  { gte: new Date('2026-09-22T00:00:00Z'), lte: new Date('2026-12-31T23:59:59Z') },
   volunteerBounds,
 );
 assert(
@@ -2447,7 +2449,7 @@ assert(
   toIsoDate(farQuery.lte) === '2026-10-18',
 );
 const beforeStart = clampServiceDateFilter(
-  { gte: new Date('2026-09-01T00:00:00') },
+  { gte: new Date('2026-09-01T00:00:00Z') },
   volunteerBounds,
 );
 assert(
@@ -2456,11 +2458,11 @@ assert(
 );
 assert(
   'einddag van de planning telt nog mee',
-  isWithinPlanningPeriod(new Date('2026-10-18T12:00:00'), volunteerBounds) === true,
+  isWithinPlanningPeriod(new Date('2026-10-18T12:00:00Z'), volunteerBounds) === true,
 );
 assert(
   'dag na de planning telt niet mee',
-  isWithinPlanningPeriod(new Date('2026-10-19T00:00:00'), volunteerBounds) === false,
+  isWithinPlanningPeriod(new Date('2026-10-19T00:00:00Z'), volunteerBounds) === false,
 );
 assert(
   'diensten op dezelfde Amsterdamse dag op begintijd',
@@ -2473,7 +2475,7 @@ assert(
 const absencePeriod = normalizeAbsenceRange({ fromDate: '2026-10-05', toDate: '2026-10-12' });
 assert(
   'afwezigheid: normaliseert van/tot',
-  toIsoDate(absencePeriod.fromDate) === '2026-10-05' && toIsoDate(absencePeriod.toDate) === '2026-10-12',
+  localIsoDate(absencePeriod.fromDate) === '2026-10-05' && localIsoDate(absencePeriod.toDate) === '2026-10-12',
 );
 assert(
   'afwezigheid: binnen periode is afwezig',
@@ -3097,8 +3099,8 @@ assert(
 const tightened = tightenDate({ gte: new Date('2026-01-01') }, { from: '2026-02-01', to: '2026-02-10' });
 assert(
   'datumfilter vernauwt van/tot',
-  tightened.gte.toISOString().slice(0, 10) === '2026-02-01' &&
-    tightened.lte.toISOString().slice(0, 10) === '2026-02-10',
+  localIsoDate(tightened.gte) === '2026-02-01' &&
+    localIsoDate(tightened.lte) === '2026-02-10',
 );
 assert('persoonfilter is hoofdletterongevoelig', includesText('Lisa de Vries', 'lisa'));
 const storedMail = JSON.parse(
@@ -3637,8 +3639,8 @@ assert(
   const asCoordinator = publicPerson(pending, { viewerRole: 'Coördinator' });
   const asOwn = publicPerson(pending, { includeContact: true, viewerRole: 'Admin' });
   assert(
-    'uitnodigingstoken alleen voor barcommissie/admin',
-    asCommittee.inviteToken === 'tok-xyz' &&
+    'uitnodigingstoken nooit in API-respons, alleen invitePending zichtbaar',
+    asCommittee.inviteToken == null &&
       asCommittee.invitePending === true &&
       asVolunteer.inviteToken == null &&
       publicPersonBrief(pending).inviteToken == null,
@@ -5384,6 +5386,25 @@ assert(
   'Chantal never-again: planning+sync+herstart dekt alle vaste punten',
   chantalNeverAgain.status === 0,
 );
+
+const securityPr1 = spawnSync(process.execPath, ['scripts/security-pr1-check.js'], {
+  cwd: unitRoot,
+  stdio: 'inherit',
+});
+assert('Security PR 1: rechten, accountbeveiliging & opschonen-guard', securityPr1.status === 0);
+
+const privacyPr3 = spawnSync(process.execPath, ['scripts/privacy-pr3-check.js'], {
+  cwd: unitRoot,
+  stdio: 'inherit',
+  env: { ...process.env, TZ: 'UTC' },
+});
+assert('AVG & privacy PR 3 (dataminimalisatie, foto-auth, cleanup, export, logs, audit)', privacyPr3.status === 0);
+
+const sessionPr4 = spawnSync(process.execPath, ['scripts/session-pr4-check.js'], {
+  cwd: unitRoot,
+  stdio: 'inherit',
+});
+assert('PR4 sessie- en tokenhardening (hashing, HttpOnly cookie, dual-read, CSRF)', sessionPr4.status === 0);
 
 const backupRetention = spawnSync(
   process.execPath,

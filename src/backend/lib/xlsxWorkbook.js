@@ -120,7 +120,7 @@ function parseSheetRows(sheetXml, strings) {
       const letters = (ref.match(/^[A-Z]+/) || [''])[0];
       if (!letters) continue;
       const type = attr(attrs, 't');
-      let value = '';
+      let value;
       if (type === 's') {
         const v = (body.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
         value = strings[Number(v)] ?? '';

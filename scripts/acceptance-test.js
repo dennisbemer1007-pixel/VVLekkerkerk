@@ -46,7 +46,7 @@ async function req(path, { method = 'GET', token, body, raw = false } = {}) {
   });
   const buf = Buffer.from(await res.arrayBuffer());
   if (raw) return { status: res.status, buf, type: res.headers.get('content-type') };
-  let json = null;
+  let json;
   try {
     json = buf.length ? JSON.parse(buf.toString('utf8')) : null;
   } catch {

@@ -37,7 +37,7 @@ async function req(path, { method = 'GET', token, body, raw = false } = {}) {
   });
   const buf = Buffer.from(await res.arrayBuffer());
   if (raw) return { status: res.status, buf, type: res.headers.get('content-type') };
-  let json = null;
+  let json;
   try {
     json = buf.length ? JSON.parse(buf.toString('utf8')) : null;
   } catch {
@@ -253,7 +253,7 @@ async function persoonToevoegenNaOpschonen(browser) {
     await barPage.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
     await loginPage(barPage, 'mark@vvl.demo', 'demo123');
     await barPage.goto(`${base}/mensen`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    let barAdd = null;
+    let barAdd;
     try {
       await barPage.waitForSelector('[data-testid="person-add"]', { timeout: 15000 });
       barAdd = await barPage.$('[data-testid="person-add"]');

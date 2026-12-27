@@ -16,7 +16,7 @@ export function RefereeFeatureProvider({ children }) {
       const headers = {};
       const token = getToken();
       if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch('/api/referees/status', { headers, cache: 'no-store' });
+      const res = await fetch('/api/referees/status', { headers, credentials: 'include', cache: 'no-store' });
       const body = await res.json().catch(() => ({}));
       const on = res.ok && body.enabled === true;
       setEnabled(on);

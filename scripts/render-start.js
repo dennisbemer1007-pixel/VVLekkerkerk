@@ -287,9 +287,8 @@ try {
 }
 
 // #70 stripte per ongeluk weekdag-teamplekken; niet meer strippen, wél herstellen.
-let weekdayTeamDutyRepair = { already: false };
 try {
-  weekdayTeamDutyRepair = await repairWeekdayTeamDuties(prisma, { stateDir });
+  const weekdayTeamDutyRepair = await repairWeekdayTeamDuties(prisma, { stateDir });
   console.log(
     '[render-start] Weekdag-teamplek strip (uit):',
     JSON.stringify({
@@ -301,9 +300,8 @@ try {
 } catch (err) {
   console.warn('[render-start] Weekdag-teamplek strip:', err.message);
 }
-let weekdayTeamDutyUndo = { already: false };
 try {
-  weekdayTeamDutyUndo = await undoWeekdayTeamDutyStrip(prisma, { stateDir });
+  const weekdayTeamDutyUndo = await undoWeekdayTeamDutyStrip(prisma, { stateDir });
   console.log(
     '[render-start] Weekdag-teamplek herstel na #70:',
     JSON.stringify({
@@ -344,7 +342,7 @@ try {
   publishedPeriodBackfill = { error: err.message };
 }
 
-let strayMidnightBars = { removed: 0 };
+let strayMidnightBars;
 try {
   strayMidnightBars = await removeStrayMidnightBarServices(prisma);
   console.log(
@@ -356,9 +354,8 @@ try {
   strayMidnightBars = { error: err.message };
 }
 
-let secondPlanningRestore = { already: false };
 try {
-  secondPlanningRestore = await restoreMissingSecondPlanningServices(prisma, { stateDir });
+  const secondPlanningRestore = await restoreMissingSecondPlanningServices(prisma, { stateDir });
   console.log(
     '[render-start] Herstel ontbrekende diensten uit #82-backup:',
     JSON.stringify({
@@ -372,7 +369,6 @@ try {
   );
 } catch (err) {
   console.warn('[render-start] Herstel uit #82-backup:', err.message);
-  secondPlanningRestore = { error: err.message };
 }
 
 const personsAfter = await prisma.person.count();
