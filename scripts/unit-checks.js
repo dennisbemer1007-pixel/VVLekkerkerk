@@ -5385,5 +5385,18 @@ assert(
   chantalNeverAgain.status === 0,
 );
 
+const backupRetention = spawnSync(
+  process.execPath,
+  ['scripts/backup-retention-check.js'],
+  {
+    cwd: unitRoot,
+    stdio: 'inherit',
+  },
+);
+assert(
+  'AVG-06 backup-retentie: aantallimiet, leeftijdslimiet, ondergrens en veiligheid',
+  backupRetention.status === 0,
+);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
