@@ -14,6 +14,18 @@ import { fileURLToPath } from 'url';
 import express from 'express';
 import PDFDocument from 'pdfkit';
 
+function readModuleSources(entryPath, dirPath) {
+  let out = fs.readFileSync(entryPath, 'utf8');
+  if (fs.existsSync(dirPath)) {
+    for (const f of fs.readdirSync(dirPath).sort()) {
+      if (f.endsWith('.js') || f.endsWith('.jsx')) {
+        out += '\n' + fs.readFileSync(path.join(dirPath, f), 'utf8');
+      }
+    }
+  }
+  return out;
+}
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dbFile = path.join(os.tmpdir(), `chantal-never-again-${process.pid}.db`);
 const stateDir = path.join(os.tmpdir(), `chantal-never-again-state-${process.pid}`);
@@ -1358,7 +1370,7 @@ try {
     const countBy = Object.fromEntries(afterCounts.map((r) => [r.serviceId, r._count.id]));
     assert('inschrijvingen jaarplanning ongewijzigd', countBy[klaverjas.id] === 2 && countBy[zaalAvond.id] === 1, JSON.stringify(countBy));
 
-    const beheerSrc = fs.readFileSync(path.join(root, 'src/frontend/pages/Beheer.jsx'), 'utf8');
+    const beheerSrc = readModuleSources(path.join(root, 'src/frontend/pages/Beheer.jsx'), path.join(root, 'src/frontend/pages/beheer'));
     const activitiesSrc = fs.readFileSync(path.join(root, 'src/backend/routes/activities.js'), 'utf8');
     const cardSrc = fs.readFileSync(path.join(root, 'src/frontend/components/DienstCard.jsx'), 'utf8');
     assert(
@@ -1803,7 +1815,7 @@ try {
         !shown.some((m) => String(m.date).startsWith('2026-08') || String(m.date).startsWith('2026-09')),
       `first=${shownDays[0]} last=${shownDays[shownDays.length - 1]} n=${shown.length}`,
     );
-    const beheerSrc = fs.readFileSync(path.join(root, 'src/frontend/pages/Beheer.jsx'), 'utf8');
+    const beheerSrc = readModuleSources(path.join(root, 'src/frontend/pages/Beheer.jsx'), path.join(root, 'src/frontend/pages/beheer'));
     assert(
       'Dienst toevoegen gebruikt komende wedstrijden i.p.v. slice(0, 80)',
       beheerSrc.includes('matchesForDienstKoppeling') && !beheerSrc.includes('matches.slice(0, 80)'),
