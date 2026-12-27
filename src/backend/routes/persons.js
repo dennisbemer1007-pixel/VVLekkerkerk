@@ -19,7 +19,7 @@ import { writeAudit } from '../lib/audit.js';
 import { parsePersonCsv, PERSON_IMPORT_EXAMPLE, validatePersonRows, normalizeImportedTeamName, personRowsFromObjects } from '../lib/csvPersons.js';
 import { isNamelessRosterPerson, normalizePersonName } from '../lib/personMatch.js';
 import { trySendInviteEmail } from '../lib/mail.js';
-import { exportPersonData, wipePersonContact, personExportSheets } from '../lib/privacy.js';
+import { deletePhotoFile, exportPersonData, wipePersonContact, personExportSheets } from '../lib/privacy.js';
 import { workbookToXlsx } from '../lib/xlsxWrite.js';
 import { personTemplateSheets, personExportRowsSheets } from '../lib/personsXlsx.js';
 import { getClubSettings } from '../lib/season.js';
@@ -335,7 +335,7 @@ router.get(
         action: 'person.export.xlsx',
         entity: 'Person',
         entityId: req.person.id,
-        detail: `${visible.length} personen geëxporteerd`,
+        detail: `${visible.length} ${includeInactive ? 'alle' : 'actieve'} personen geëxporteerd`,
       });
       res.setHeader(
         'Content-Type',
@@ -850,14 +850,20 @@ router.delete(
           error: 'Deze persoon is teamcoördinator van een team. Wijzig dat eerst.',
         });
       }
-      await prisma.session.deleteMany({ where: { personId: id } });
+      deletePhotoFile(existing.photoUrl);
+      await Promise.all([
+        prisma.session.deleteMany({ where: { personId: id } }),
+        prisma.personAbsence.deleteMany({ where: { personId: id } }),
+        prisma.notification.deleteMany({ where: { personId: id } }),
+        prisma.calendarFeed.deleteMany({ where: { personId: id } }),
+      ]);
       await prisma.person.delete({ where: { id } });
       await writeAudit({
         actorId: req.person.id,
         action: 'person.delete',
         entity: 'Person',
         entityId: id,
-        detail: existing.name,
+        detail: `Persoon #${id} verwijderd`,
       });
       res.json({ ok: true });
     } catch (err) {
@@ -870,13 +876,16 @@ router.post(
   '/:id/erase-contact',
   requireRole(...ADMIN_ROLES)(async (req, res, next) => {
     try {
-      const result = await wipePersonContact(req.params.id);
+      const anonymize = Boolean(req.body?.anonymize);
+      const result = await wipePersonContact(req.params.id, { anonymize });
       await writeAudit({
         actorId: req.person.id,
         action: 'person.erase-contact',
         entity: 'Person',
         entityId: result.id,
-        detail: 'contact gewist (AVG)',
+        detail: anonymize
+          ? `Persoon #${result.id}: contact gewist en geanonimiseerd (AVG)`
+          : `Persoon #${result.id}: contact gewist (AVG)`,
       });
       res.json(result);
     } catch (err) {

@@ -1,5 +1,6 @@
 import prisma from './prisma.js';
 import { hashPassword, verifyPassword } from './auth.js';
+import { maskEmail } from './contactMask.js';
 
 /** Eerste keer: admin-account aanmaken zodat je kunt inloggen.
  *  Een bestaand account krijgt het wachtwoord uit ADMIN_PASSWORD bij elke start,
@@ -34,7 +35,7 @@ export async function ensureAdmin() {
     if (stillDefault) data.passwordHash = await hashPassword(password);
     if (!Object.keys(data).length) return existing;
     if (data.passwordHash) {
-      console.log(`Admin-wachtwoord bijgewerkt vanuit ADMIN_PASSWORD: ${email}`);
+      console.log(`Admin-wachtwoord bijgewerkt vanuit ADMIN_PASSWORD: ${maskEmail(email)}`);
     }
     return prisma.person.update({
       where: { id: existing.id },
@@ -68,9 +69,9 @@ export async function ensureAdmin() {
   });
 
   if (!isProd || isDemo) {
-    console.log(`Admin account klaar: ${email}`);
+    console.log(`Admin account klaar: ${maskEmail(email)}`);
   } else {
-    console.log(`Admin account aangemaakt: ${email}`);
+    console.log(`Admin account aangemaakt: ${maskEmail(email)}`);
   }
   return admin;
 }

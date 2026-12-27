@@ -5385,5 +5385,12 @@ assert(
   chantalNeverAgain.status === 0,
 );
 
+const privacyPr3 = spawnSync(process.execPath, ['scripts/privacy-pr3-check.js'], {
+  cwd: unitRoot,
+  stdio: 'inherit',
+  env: { ...process.env, TZ: 'UTC' },
+});
+assert('AVG & privacy PR 3 (dataminimalisatie, foto-auth, cleanup, export, logs, audit)', privacyPr3.status === 0);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

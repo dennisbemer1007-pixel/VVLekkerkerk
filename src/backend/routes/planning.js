@@ -525,6 +525,13 @@ router.post(
         where: { id: round.id },
         data: { volunteerNotifiedAt: new Date(), status: 'VOLUNTEER_OPEN' },
       });
+      await writeAudit({
+        actorId: req.person.id,
+        action: 'mail.notify_volunteers',
+        entity: 'PlanningRound',
+        entityId: round.id,
+        detail: `${mail?.sent ?? 0} verstuurd, ${mail?.failed ?? 0} mislukt, ${mail?.skipped ?? 0} overgeslagen`,
+      });
       res.json({ ok: true, mail });
     } catch (err) {
       next(err);
@@ -542,6 +549,13 @@ router.post(
       await prisma.planningRound.update({
         where: { id: round.id },
         data: { status: 'MANDATORY_OPEN', mandatoryNotifiedAt: new Date() },
+      });
+      await writeAudit({
+        actorId: req.person.id,
+        action: 'mail.notify_mandatory',
+        entity: 'PlanningRound',
+        entityId: round.id,
+        detail: `${mail?.sent ?? 0} verstuurd, ${mail?.failed ?? 0} mislukt, ${mail?.skipped ?? 0} overgeslagen`,
       });
       res.json({ ok: true, mail });
     } catch (err) {
@@ -623,9 +637,15 @@ router.post(
 
 router.post(
   '/remind',
-  admin(async (_req, res, next) => {
+  admin(async (req, res, next) => {
     try {
       const result = await runDutyReminders();
+      await writeAudit({
+        actorId: req.person.id,
+        action: 'mail.remind',
+        entity: 'Planning',
+        detail: `${result?.sent ?? 0} verstuurd, ${result?.failed ?? 0} mislukt, ${result?.considered ?? 0} gecontroleerd`,
+      });
       res.json(result);
     } catch (err) {
       next(err);
@@ -633,14 +653,31 @@ router.post(
   }),
 );
 
+const MAX_VOLUNTEER_EXPORT_DAYS = 92;
+
 router.get(
   '/export.xlsx',
   requireAuth(async (req, res, next) => {
     try {
-      const now = startOfDay(new Date());
+      const adminExport = isAdminRole(req.person.role);
       const roundPeriod = await periodFromRound(prisma);
-      const from = req.query.from ? startOfDay(new Date(req.query.from)) : roundPeriod.from;
-      const to = req.query.to ? endOfDay(new Date(req.query.to)) : roundPeriod.to;
+      const parsedFrom = req.query.from ? new Date(req.query.from) : null;
+      const parsedTo = req.query.to ? new Date(req.query.to) : null;
+      const from =
+        parsedFrom && !Number.isNaN(parsedFrom.getTime())
+          ? startOfDay(parsedFrom)
+          : roundPeriod.from;
+      let to =
+        parsedTo && !Number.isNaN(parsedTo.getTime()) ? endOfDay(parsedTo) : roundPeriod.to;
+      if (to < from) {
+        to = endOfDay(from);
+      }
+      if (!adminExport) {
+        const maxTo = endOfDay(
+          new Date(from.getTime() + MAX_VOLUNTEER_EXPORT_DAYS * 24 * 60 * 60 * 1000),
+        );
+        if (to > maxTo) to = maxTo;
+      }
       const services = await prisma.service.findMany({
         where: { active: true, draft: false, date: { gte: from, lte: to } },
         include: {
@@ -681,7 +718,6 @@ router.get(
           .filter(Boolean)
           .join(', '),
       ]);
-      const adminExport = isAdminRole(req.person.role);
       const peopleForCounts = adminExport
         ? await prisma.person.findMany({
             where: { active: true },
@@ -697,14 +733,18 @@ router.get(
             s.type === 'KITCHEN' ? 'Keuken' : 'Bar',
             e.person?.name || '',
           ];
-          if (adminExport) row.push(e.person?.personNumber || '');
-          row.push(
-            e.kind,
-            e.source,
-            e.makeup ? 'ja' : 'nee',
-            e.noShow ? 'ja' : 'nee',
-            displayEnrollmentReason(e.reason) || e.reason || '',
-          );
+          if (adminExport) {
+            row.push(
+              e.person?.personNumber || '',
+              e.kind,
+              e.source,
+              e.makeup ? 'ja' : 'nee',
+              e.noShow ? 'ja' : 'nee',
+              displayEnrollmentReason(e.reason) || e.reason || '',
+            );
+          } else {
+            row.push(e.kind);
+          }
           return row;
         }),
       );
@@ -719,29 +759,37 @@ router.get(
           name: 'Inschrijvingen',
           headers: adminExport
             ? ['Datum', 'Tijd', 'Type', 'Naam', 'Persoonsnr', 'Soort', 'Bron', 'Inhaal', 'No-show', 'Reden']
-            : ['Datum', 'Tijd', 'Type', 'Naam', 'Soort', 'Bron', 'Inhaal', 'No-show', 'Reden'],
+            : ['Datum', 'Tijd', 'Type', 'Naam', 'Soort'],
           rows: inschrijfRows,
-        },
-        {
-          name: 'Per persoon',
-          headers: ['Naam', 'Diensten', 'No-shows', 'Laatste dienst'],
-          rows: personShiftRows(services, adminExport ? peopleForCounts : []),
         },
       ];
 
       if (adminExport) {
-        sheets.push({
-          name: 'Personen',
-          headers: ['Persoonsnr', 'Naam', 'Rol', 'Verplichting', 'Team', 'Vrijgesteld', 'Inhaal'],
-          rows: peopleForCounts.map((p) => [
-            p.personNumber || '',
-            p.name,
-            p.role,
-            p.obligation,
-            p.team?.name || '',
-            p.exempted ? 'ja' : 'nee',
-            p.makeupDue ?? 0,
-          ]),
+        sheets.push(
+          {
+            name: 'Per persoon',
+            headers: ['Naam', 'Diensten', 'No-shows', 'Laatste dienst'],
+            rows: personShiftRows(services, peopleForCounts),
+          },
+          {
+            name: 'Personen',
+            headers: ['Persoonsnr', 'Naam', 'Rol', 'Verplichting', 'Team', 'Vrijgesteld', 'Inhaal'],
+            rows: peopleForCounts.map((p) => [
+              p.personNumber || '',
+              p.name,
+              p.role,
+              p.obligation,
+              p.team?.name || '',
+              p.exempted ? 'ja' : 'nee',
+              p.makeupDue ?? 0,
+            ]),
+          },
+        );
+        await writeAudit({
+          actorId: req.person.id,
+          action: 'planning.export.xlsx',
+          entity: 'Planning',
+          detail: `${toIsoDate(from)}..${toIsoDate(to)}: ${services.length} diensten, ${inschrijfRows.length} inschrijvingen`,
         });
       }
 
