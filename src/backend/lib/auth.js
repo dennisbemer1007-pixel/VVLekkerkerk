@@ -5,6 +5,19 @@ import { canonicalAccessRole, publicPerson } from './roles.js';
 
 const SESSION_DAYS = 30;
 const INVITE_DAYS = 14;
+export const MIN_PASSWORD_LENGTH = 8;
+export const MAX_PASSWORD_LENGTH = 72;
+
+export function passwordValidationError(password) {
+  const s = typeof password === 'string' ? password : String(password || '');
+  if (!s || s.length < MIN_PASSWORD_LENGTH) {
+    return 'Kies een wachtwoord van minstens 8 tekens';
+  }
+  if (Buffer.byteLength(s, 'utf8') > MAX_PASSWORD_LENGTH) {
+    return 'Wachtwoord mag maximaal 72 tekens zijn';
+  }
+  return null;
+}
 
 export function createInviteToken() {
   return crypto.randomBytes(24).toString('hex');

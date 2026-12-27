@@ -125,7 +125,7 @@ function postOnly(limiter) {
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 30,
+  max: 15,
   standardHeaders: true,
   legacyHeaders: false,
   skipSuccessfulRequests: true,
@@ -146,6 +146,14 @@ const resetLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Te veel resetpogingen. Probeer later opnieuw.' },
+});
+
+const passwordChangeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Te veel wachtwoordwijzigingen. Probeer over 15 minuten opnieuw.' },
 });
 
 const inviteAcceptLimiter = rateLimit({
@@ -176,6 +184,10 @@ app.use('/api/', (req, res, next) => {
   return apiLimiter(req, res, next);
 });
 app.use('/api/auth/login', postOnly(loginLimiter));
+app.use('/api/auth/password', (req, res, next) => {
+  if (req.method !== 'PUT') return next();
+  return passwordChangeLimiter(req, res, next);
+});
 app.use('/api/auth/forgot-password', postOnly(forgotLimiter));
 app.use('/api/auth/reset', postOnly(resetLimiter));
 app.use('/api/auth/invite/:token/accept', postOnly(inviteAcceptLimiter));

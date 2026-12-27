@@ -10,8 +10,9 @@ import {
   requireAuth,
   requireRole,
   passwordMatches,
+  passwordValidationError,
 } from '../lib/auth.js';
-import { accessForRole, ADMIN_ROLES, canonicalAccessRole, isAdminRole } from '../lib/roles.js';
+import { accessForRole, ADMIN_ROLES, canonicalAccessRole, isAdminRole, canAssignRole, canManageAdminTarget } from '../lib/roles.js';
 import { normalizeObligation } from '../lib/obligation.js';
 import { trySendInviteEmail, trySendPasswordResetEmail } from '../lib/mail.js';
 import { passwordResetLink, resetExpiry } from '../lib/passwordReset.js';
@@ -51,8 +52,9 @@ router.put(
       if (!currentPassword) {
         return res.status(400).json({ error: 'Vul je huidige wachtwoord in' });
       }
-      if (newPassword.length < 8) {
-        return res.status(400).json({ error: 'Nieuw wachtwoord moet minstens 8 tekens zijn' });
+      const pwErr = passwordValidationError(newPassword);
+      if (pwErr) {
+        return res.status(400).json({ error: pwErr });
       }
       const person = await prisma.person.findUnique({ where: { id: req.person.id } });
       if (!(await passwordMatches(currentPassword, person))) {
@@ -129,23 +131,22 @@ router.post('/forgot-password', async (req, res, next) => {
 
     const person = await prisma.person.findUnique({ where: { email } });
     if (person?.passwordHash && person.active) {
-      try {
-        const token = createInviteToken();
-        await prisma.person.update({
-          where: { id: person.id },
-          data: {
-            passwordResetToken: token,
-            passwordResetExpiresAt: resetExpiry(),
-          },
-        });
-        const link = passwordResetLink(token, safeAppUrl());
-        await trySendPasswordResetEmail({ email, name: person.name, link });
-      } catch (dbErr) {
-        console.error('[Wachtwoord-reset] database:', dbErr.message);
-        return res.status(503).json({
-          error: 'Wachtwoord-reset is tijdelijk niet beschikbaar. Probeer het later opnieuw.',
-        });
-      }
+      const token = createInviteToken();
+      await prisma.person.update({
+        where: { id: person.id },
+        data: {
+          passwordResetToken: token,
+          passwordResetExpiresAt: resetExpiry(),
+        },
+      });
+      void (async () => {
+        try {
+          const link = passwordResetLink(token, safeAppUrl());
+          await trySendPasswordResetEmail({ email, name: person.name, link });
+        } catch (mailErr) {
+          console.error('[Wachtwoord-reset] mail:', mailErr.message);
+        }
+      })();
     }
 
     res.json(generic);
@@ -174,8 +175,9 @@ router.get('/reset/:token', async (req, res, next) => {
 router.post('/reset/:token', async (req, res, next) => {
   try {
     const { password } = req.body;
-    if (!password || password.length < 8) {
-      return res.status(400).json({ error: 'Kies een wachtwoord van minstens 8 tekens' });
+    const pwErr = passwordValidationError(password);
+    if (pwErr) {
+      return res.status(400).json({ error: pwErr });
     }
 
     const person = await prisma.person.findUnique({
@@ -256,8 +258,9 @@ router.get('/invite/:token', async (req, res, next) => {
 router.post('/invite/:token/accept', async (req, res, next) => {
   try {
     const { password } = req.body;
-    if (!password || password.length < 8) {
-      return res.status(400).json({ error: 'Kies een wachtwoord van minstens 8 tekens' });
+    const pwErr = passwordValidationError(password);
+    if (pwErr) {
+      return res.status(400).json({ error: pwErr });
     }
 
     const person = await prisma.person.findUnique({
@@ -334,6 +337,8 @@ router.post(
         chosenTeamId = req.person.teamId;
       } else if (!isAdminRole(req.person.role)) {
         return res.status(403).json({ error: 'Geen toegang' });
+      } else if (!canAssignRole(req.person.role, chosenRole)) {
+        return res.status(403).json({ error: 'Alleen een Admin mag de rol Admin toekennen' });
       }
 
       const token = createInviteToken();
@@ -348,6 +353,13 @@ router.post(
       }
 
       if (person) {
+        if (req.person.role === 'Teamcoördinator') {
+          if (isAdminRole(person.role) || !(await canManagePersonAsTeamCoordinator(req.person, person))) {
+            return res.status(403).json({ error: 'Je mag dit bestaande account niet overschrijven' });
+          }
+        } else if (!canManageAdminTarget(req.person.role, person.role)) {
+          return res.status(403).json({ error: 'Alleen een Admin mag een Admin-uitnodiging overschrijven' });
+        }
         person = await prisma.person.update({
           where: { id: person.id },
           data: {
