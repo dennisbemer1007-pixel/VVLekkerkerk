@@ -20,7 +20,7 @@ import { resolvePublicAppUrl, normalizeRole } from '../lib/appUrl.js';
 import { canManagePersonAsTeamCoordinator } from '../lib/authz.js';
 import { nextPersonNumber, syncPrimaryTeamMembership } from '../lib/personNumber.js';
 import { publicDemoAccountList } from '../lib/demoAccounts.js';
-import { looksMaskedEmail, looksMaskedPhone } from '../lib/contactMask.js';
+import { looksMaskedEmail, looksMaskedPhone, maskEmail } from '../lib/contactMask.js';
 
 const router = Router();
 
@@ -398,7 +398,7 @@ router.post(
       if (chosenTeamId) await syncPrimaryTeamMembership(person.id, chosenTeamId);
 
       const link = inviteLink(token, safeAppUrl());
-      console.log(`[Uitnodiging] aangemaakt voor ${person.email}`);
+      console.log(`[Uitnodiging] aangemaakt voor persoon #${person.id} (${maskEmail(person.email)})`);
 
       const mail = await trySendInviteEmail({
         email: cleanEmail,
@@ -453,7 +453,7 @@ router.post(
       });
 
       const link = inviteLink(token, safeAppUrl());
-      console.log(`[Uitnodiging] opnieuw aangemaakt voor ${updated.email}`);
+      console.log(`[Uitnodiging] opnieuw aangemaakt voor persoon #${updated.id} (${maskEmail(updated.email)})`);
 
       const mail = await trySendInviteEmail({
         email: updated.email,

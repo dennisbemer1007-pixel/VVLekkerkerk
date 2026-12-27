@@ -19,7 +19,8 @@ import { trySyncPlanningFromMatches } from './lib/proposePlanning.js';
 import { restoreMissingSecondPlanningServices } from './lib/restoreMissingSecondPlanning.js';
 import { deployStateDir, resolveLiveDbFile } from './lib/liveDeploy.js';
 import prisma from './lib/prisma.js';
-import { UPLOADS_DIR, ensureUploadDirs, isUnsafeUploadPath } from './lib/uploads.js';
+import { createAuthenticatedPhotoHandler, ensureUploadDirs } from './lib/uploads.js';
+import { maybeRunPrivacyCleanup } from './lib/privacy.js';
 import { clientErrorPayload } from './lib/clientError.js';
 import { ensureClubDefaults } from './lib/clubDefaults.js';
 import { maybeRunDutyReminders } from './lib/reminders.js';
@@ -94,21 +95,16 @@ app.use('/api', (_req, res, next) => {
   next();
 });
 
-// Foto's: onvoorspelbare bestandsnamen; geen directory listing en geen back-ups
-app.use('/uploads', (req, res, next) => {
-  if (isUnsafeUploadPath(req.path)) return res.status(404).end();
-  next();
-});
-app.use(
-  '/uploads',
-  express.static(UPLOADS_DIR, { fallthrough: true, index: false, maxAge: '7d', dotfiles: 'deny' }),
-);
+// SEC-04: Pasfoto's alleen voor ingelogde gebruikers, geen publieke /uploads static mount
+app.get('/uploads/photos/:filename', createAuthenticatedPhotoHandler());
+app.use('/uploads', (_req, res) => res.status(404).end());
 
 app.get('/api/health', async (_req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
     res.json({ ok: true, name: 'VVL Planning App', db: true });
     maybeRunDutyReminders().catch((err) => console.error('[reminders]', err.message));
+    maybeRunPrivacyCleanup().catch((err) => console.error('[privacy]', err.message));
   } catch (err) {
     console.error('[Health] Database niet bereikbaar:', err.message);
     res.status(503).json({
@@ -291,6 +287,7 @@ ensureAdmin()
       });
       setInterval(() => {
         maybeRunDutyReminders().catch((err) => console.error('[reminders]', err.message));
+        maybeRunPrivacyCleanup().catch((err) => console.error('[privacy]', err.message));
       }, 60 * 60 * 1000);
     });
   })
