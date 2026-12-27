@@ -1376,7 +1376,7 @@ try {
 
     // 25/11: niet-open jaarplanning mag niet automatisch worden gevuld;
     // een open jaarplanning-dienst in dezelfde periode wel.
-    const mandatoryForJaar = await prisma.person.create({
+    await prisma.person.create({
       data: {
         name: 'Verplicht Jaarplanning',
         email: `verplicht-jaar-${process.pid}@vvl.test`,
@@ -1851,7 +1851,7 @@ try {
         select: { id: true, time: true, active: true, draft: true },
       });
     }
-    const thu1830 = await ensureSlot('2026-12-03', 'BAR', '18:30 - 00:00');
+    await ensureSlot('2026-12-03', 'BAR', '18:30 - 00:00');
     const thu1900 = await ensureSlot('2026-12-03', 'BAR', '19:00 - 21:30', { kind: 'TEAM', assignedTeamId: seven.id });
     const thuDuty = await prisma.serviceTeamDuty.findFirst({ where: { serviceId: thu1900.id, teamId: seven.id } });
     if (!thuDuty) {

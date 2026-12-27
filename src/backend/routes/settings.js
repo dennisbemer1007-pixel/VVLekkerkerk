@@ -79,7 +79,7 @@ router.put(
 /** Test: verbinding controleren + optioneel testmail sturen */
 router.post(
   '/mail/test',
-  requireRole(...ADMIN)(async (req, res, next) => {
+  requireRole(...ADMIN)(async (req, res, _next) => {
     let settings;
     try {
       settings = await getMailSettings();
@@ -180,7 +180,7 @@ router.post(
  */
 router.post(
   '/mail/test-template',
-  requireRole(...ADMIN)(async (req, res, next) => {
+  requireRole(...ADMIN)(async (req, res, _next) => {
     let settings;
     try {
       settings = await getMailSettings();

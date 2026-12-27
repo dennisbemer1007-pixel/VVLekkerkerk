@@ -72,7 +72,7 @@ export function countMailLogFiles(dirs) {
   let count = 0;
   for (const dir of dirs) {
     if (!dir || !fs.existsSync(dir)) continue;
-    let names = [];
+    let names;
     try {
       names = fs.readdirSync(dir);
     } catch {
@@ -103,7 +103,7 @@ function stamp() {
 }
 
 export function assertBackupNonEmpty(dest) {
-  let size = 0;
+  let size;
   try {
     size = fs.statSync(dest).size;
   } catch {

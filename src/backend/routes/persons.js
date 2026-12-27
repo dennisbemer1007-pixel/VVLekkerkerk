@@ -22,7 +22,6 @@ import { trySendInviteEmail } from '../lib/mail.js';
 import { exportPersonData, wipePersonContact, personExportSheets } from '../lib/privacy.js';
 import { workbookToXlsx } from '../lib/xlsxWrite.js';
 import { personTemplateSheets, personExportRowsSheets } from '../lib/personsXlsx.js';
-import { getClubSettings } from '../lib/season.js';
 import { normalizeAbsenceRange } from '../lib/absences.js';
 import { endOfDay, startOfDay } from '../lib/dates.js';
 import { queryText } from '../lib/listFilters.js';

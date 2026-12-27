@@ -186,7 +186,7 @@ export async function applyLiveMigrations(prisma, root) {
 
 export async function inspectMail(prisma) {
   const secretSet = Boolean(process.env.MAIL_SECRET);
-  let row = null;
+  let row;
   try {
     row = await prisma.mailSettings.findUnique({ where: { id: 1 } });
   } catch {

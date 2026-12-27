@@ -317,9 +317,6 @@ router.post(
             source = 'TEAM';
           }
           const dutyTeams = (service.teamDuties || []).map((d) => d.teamId);
-          let forTeamId = null;
-          let kind = 'PERSONAL';
-
           const fillingForSomeoneElse = Number(req.person.id) !== targetId;
           const assignTeamSpot = Boolean(req.body.assignTeamSpot) && isAdminRole(req.person.role);
           const actorTeamIds =
@@ -334,8 +331,7 @@ router.post(
             personTeamIds: [...personTeams],
             teamHasOpen: (teamId) => teamDutyOpenForTeam(service, teamId) > 0,
           });
-          kind = placement.kind;
-          forTeamId = placement.forTeamId;
+          const { kind, forTeamId } = placement;
           if (kind === 'TEAM' && req.person.role === 'Teamcoördinator') source = 'TEAM';
 
           if (service.locked && kind === 'TEAM' && req.person.role !== 'Teamcoördinator' && !assignTeamSpot) {

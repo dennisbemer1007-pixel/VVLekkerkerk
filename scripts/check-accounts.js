@@ -1,5 +1,5 @@
 import prisma from '../src/backend/lib/prisma.js';
-import { hashPassword, verifyPassword } from '../src/backend/lib/auth.js';
+import { verifyPassword } from '../src/backend/lib/auth.js';
 import { ensureAdmin } from '../src/backend/lib/seed.js';
 
 const admin = await ensureAdmin();

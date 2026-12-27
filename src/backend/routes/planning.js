@@ -23,9 +23,7 @@ import { runDutyReminders } from '../lib/reminders.js';
 import {
   isRoundPublishedForVolunteers,
   periodFromRound,
-  periodJson,
   previousPlanningPeriod,
-  resolvePlanningPeriod,
 } from '../lib/planningPeriod.js';
 import {
   activatePlanningRound,
@@ -637,7 +635,6 @@ router.get(
   '/export.xlsx',
   requireAuth(async (req, res, next) => {
     try {
-      const now = startOfDay(new Date());
       const roundPeriod = await periodFromRound(prisma);
       const from = req.query.from ? startOfDay(new Date(req.query.from)) : roundPeriod.from;
       const to = req.query.to ? endOfDay(new Date(req.query.to)) : roundPeriod.to;

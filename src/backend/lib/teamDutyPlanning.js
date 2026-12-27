@@ -341,7 +341,7 @@ export function resolveEnrollmentKind({
   return { kind: 'PERSONAL', forTeamId: null };
 }
 
-export function friendlyEnrollmentReason(source, { makeup = false, obligation } = {}) {
+export function friendlyEnrollmentReason(source, { makeup = false } = {}) {
   if (source === 'SELF') return 'Zelf ingeschreven';
   if (source === 'TEAM') return 'Ingevuld door de bardienstcoördinator';
   if (source === 'ADMIN') return 'Ingepland door de barcommissie';
